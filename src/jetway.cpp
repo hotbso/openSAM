@@ -40,12 +40,12 @@ std::vector<Jetway*> jw_list;
 
 bool Jetway::Lock(int pid) noexcept {  // -> whether lock could be aquired
     if (locked_ > 0 && lock_pid_ != pid) {
-        LogMsg("pid={:03}, failed to lock jw '{}', already locked_ by pid={:03}", pid, name_, lock_pid_);
+        LogMsgDebug("pid={:03}, failed to lock jw '{}', already locked_ by pid={:03}", pid, name_, lock_pid_);
         return false;
     }
 
     if (locked_ == 0)
-        LogMsg("pid={:03}, locking jw '{}'", pid, name_);
+        LogMsgDebug("pid={:03}, locking jw '{}'", pid, name_);
 
     locked_++;
     lock_pid_ = pid;
@@ -55,10 +55,10 @@ bool Jetway::Lock(int pid) noexcept {  // -> whether lock could be aquired
 void Jetway::Unlock() noexcept {
     locked_--;
     if (locked_ == 0) {
-        LogMsg("pid={:03}, unlocking jw '{}'", lock_pid_, name_);
+        LogMsgDebug("pid={:03}, unlocking jw '{}'", lock_pid_, name_);
         lock_pid_ = 0;
     } else if (locked_ < 0) {
-        LogMsg("jw '{}' unlocked too many times, locked_: {}", name_, locked_);
+        LogMsgDebug("jw '{}' unlocked too many times, locked_: {}", name_, locked_);
         locked_ = 0;
         lock_pid_ = -1;
     }
@@ -184,12 +184,15 @@ void Jetway::Initialize() {
 // static
 void Jetway::Finalize() {
     // dump the quadtree and the list of jetways for debugging
-    jw_quadtree.Dump();
-#if 0
-    for (int i = 0; i < (int)jw_list.size(); i++) {
-        Jetway* jw = jw_list[i];
-        LogMsg("jw[{}]: '{}', ll: ({:.6}, {:.6}), is_undefined: {}, local: x: {:5.3f}, z: {:5.3f}, y: {:5.3f}, psi: {:4.1f}", i,
-               jw->name_, jw->latitude_, jw->longitude_, jw->is_undefined_, jw->x_, jw->z_, jw->y_, jw->psi_);
+    if (log_debug) {
+        jw_quadtree.Dump();
+
+        for (int i = 0; i < (int)jw_list.size(); i++) {
+            Jetway* jw = jw_list[i];
+            LogMsg(
+                "jw[{}]: '{}', ll: ({:.6}, {:.6}), is_undefined: {}, local: x: {:5.3f}, z: {:5.3f}, y: {:5.3f}, psi: "
+                "{:4.1f}",
+                i, jw->name_, jw->latitude_, jw->longitude_, jw->is_undefined_, jw->x_, jw->z_, jw->y_, jw->psi_);
+        }
     }
-#endif
 }

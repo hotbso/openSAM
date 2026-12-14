@@ -51,7 +51,7 @@ class MpPlane_vat : public OsPlane {
     MpPlane_vat(const std::string& flight_id, const std::string& flight_no, const std::string& acf_icao, float x, float y, float z, float psi);
     ~MpPlane_vat() override {}
 
-    void update(bool beacon, bool do_log);
+    void update(bool beacon);
 
     bool auto_mode() const override { return true; }
     bool dock_requested() override { return true; }
@@ -60,7 +60,7 @@ class MpPlane_vat : public OsPlane {
 MpPlane_vat::MpPlane_vat(const std::string& flight_id, const std::string& flight_no, const std::string& acf_icao, float x, float y, float z, float psi)
     : flight_id_(flight_id), flight_no_(flight_no) {
 
-    LogMsg("pid={:03}, constructing MpPlane {}/{}/{}", id_, flight_id_, flight_no_, acf_icao);
+    LogMsgDebug("pid={:03}, constructing MpPlane {}/{}/{}", id_, flight_id_, flight_no_, acf_icao);
     icao_ = acf_icao;
     on_ground_ = true;  // otherwise we were not here
     parkbrake_set_ = true;
@@ -76,7 +76,7 @@ MpPlane_vat::MpPlane_vat(const std::string& flight_id, const std::string& flight
         z_ = probeinfo.locationZ;
         psi_ = psi;
 
-        LogMsg("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
+        LogMsgDebug("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
                door_info_[0].x, door_info_[0].y, door_info_[0].z);
     } else {
         LogMsg("pid={:03}, {}: door 1 is not defined in door_info_map, deactivating slot", id_, acf_icao);
@@ -87,7 +87,7 @@ MpPlane_vat::MpPlane_vat(const std::string& flight_id, const std::string& flight
     state_ = kIdle;
 }
 
-void MpPlane_vat::update(bool beacon, bool do_log) {
+void MpPlane_vat::update(bool beacon) {
     if (state_ == kDisabled)
         return;
 
@@ -99,8 +99,7 @@ void MpPlane_vat::update(bool beacon, bool do_log) {
     if (!beacon_on_ && state_ == kCantDock && now > state_change_ts_ + 60.0f)
         state_ = kParked;
 
-    if (do_log)
-        LogMsg("VAT update: pid={:03}, id: {}, flight_no: {}, icao: {}, beacon: {}, state: {}", id_, flight_id_,
+    LogMsgDebug("VAT update: pid={:03}, id: {}, flight_no: {}, icao: {}, beacon: {}, state: {}", id_, flight_id_,
                flight_no_, icao_, beacon_on_, state_str_[state_]);
 }
 
@@ -139,7 +138,7 @@ float MpAdapter_vat::update() {
     if (json_len >= json_buf_len_) {
         json_buf_len_ = json_len + 512;
         json_buf_ = std::make_unique_for_overwrite<char[]>(json_buf_len_);
-        LogMsg("reallocated json_buf_ to size {} (json_len: {})", json_buf_len_, json_len);
+        LogMsgDebug("reallocated json_buf_ to size {} (json_len: {})", json_buf_len_, json_len);
     }
 
     int n = XPLMGetDatab(planes_json_dr, json_buf_.get(), 0, json_buf_len_);
@@ -169,11 +168,6 @@ float MpAdapter_vat::update() {
     std::unordered_map<std::string, bool> json_planes;
     json_planes.reserve(64 * 1024);
 
-    bool do_log{false};
-    if (now > log_ts_) {
-        do_log = true;
-        log_ts_ = now + kLogDelta;
-    }
     try {
         int spawn_remain = kSpawnPerRun;
 
@@ -197,7 +191,7 @@ float MpAdapter_vat::update() {
             auto it = mp_planes_.find(flight_id);
             if (it != mp_planes_.end()) {
                 MpPlane_vat* mp_plane = static_cast<MpPlane_vat*>(it->second.get());
-                mp_plane->update(beacon_on, do_log);
+                mp_plane->update(beacon_on);
             } else {
                 if (!beacon_on) {  // new creation only in parked state
                     if (--spawn_remain < 0)
@@ -222,14 +216,14 @@ float MpAdapter_vat::update() {
 
         if (!json_planes.contains(key)) {
             OsPlane& plane = *(it->second);
-            LogMsg("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
+            LogMsgDebug("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
             it = mp_planes_.erase(it);
         } else
             ++it;
     }
 
-    if (do_log && !mp_planes_.empty())
-        LogMsg("------------------ MP active planes found: {} -----------------", mp_planes_.size());
+    if (!mp_planes_.empty())
+        LogMsgDebug("------------------ MP active planes found: {} -----------------", mp_planes_.size());
 
     return 2.0f;
 }

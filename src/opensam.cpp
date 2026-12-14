@@ -109,6 +109,7 @@ namespace fem = flat_earth_math;
 ///
 
 const char* log_msg_prefix = "opensam: ";
+bool log_debug;
 
 // no multiplayer processing if y_agl > limit
 constexpr float kMultiPlayerHeightLimit = 1000.0f;
@@ -121,6 +122,8 @@ std::string tmp_dir;
 static XPLMMenuID os_menu;
 static int toggle_mp_item;
 static const char* toggle_mp_support_txt = "Toggle Multiplayer Support";
+static XPLMMenuID tools_menu;
+static int debug_logging_item;
 
 static int airport_loaded;
 static int sam_library_installed;   // int, is served to a dataref accessor, 0 or 1
@@ -293,6 +296,17 @@ static int CmdToggleMpCb([[maybe_unused]] XPLMCommandRef cmdr, XPLMCommandPhase 
         XPLMSetMenuItemName(os_menu, toggle_mp_item, toggle_mp_support_txt, 0);
 
     XPLMCheckMenuItem(os_menu, toggle_mp_item, mp_adapter ? xplm_Menu_Checked : xplm_Menu_Unchecked);
+    return 0;
+}
+
+static int CmdToggleDebugLoggingCb([[maybe_unused]] XPLMCommandRef cmdr, XPLMCommandPhase phase,
+                                   [[maybe_unused]] void* ref) {
+    if (error_disabled || xplm_CommandBegin != phase)
+        return 0;
+
+    log_debug = !log_debug;
+    XPLMCheckMenuItem(tools_menu, debug_logging_item, log_debug ? xplm_Menu_Checked : xplm_Menu_Unchecked);
+    LogMsg("Debug logging changed to: {}", log_debug);
     return 0;
 }
 
@@ -790,6 +804,9 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
     XPLMCommandRef toggle_mp_cmdr = XPLMCreateCommand("openSAM/toggle_multiplayer", "Toggle Multiplayer Support");
     XPLMRegisterCommandHandler(toggle_mp_cmdr, CmdToggleMpCb, 0, NULL);
 
+    XPLMCommandRef toggle_debug_logging_cmdr = XPLMCreateCommand("openSAM/toggle_debug_logging", "Toggle Debug Logging");
+    XPLMRegisterCommandHandler(toggle_debug_logging_cmdr, CmdToggleDebugLoggingCb, 0, NULL);
+
     XPLMCommandRef toggle_dgs_editor_cmdr = XPLMCreateCommand("openSAM/toggle_dgs_editor", "Toggle DGS Editor");
     XPLMRegisterCommandHandler(toggle_dgs_editor_cmdr, DgsEditorCmdCb, 0, NULL);
 
@@ -830,10 +847,12 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
 
     XPLMAppendMenuSeparator(os_menu);
 
-     XPLMMenuID tools_menu = XPLMCreateMenu("Tools", os_menu, XPLMAppendMenuItem(os_menu, "Tools", NULL, 0), NULL, NULL);
+    tools_menu = XPLMCreateMenu("Tools", os_menu, XPLMAppendMenuItem(os_menu, "Tools", NULL, 0), NULL, NULL);
 
     XPLMAppendMenuItemWithCommand(tools_menu, "Toggle DGS Editor", toggle_dgs_editor_cmdr);
     XPLMAppendMenuItemWithCommand(tools_menu, "Toggle Jetway Editor", toggle_jw_editor_cmdr);
+    debug_logging_item = XPLMAppendMenuItemWithCommand(tools_menu, "Debug Logging", toggle_debug_logging_cmdr);
+    XPLMCheckMenuItem(tools_menu, debug_logging_item, log_debug ? xplm_Menu_Checked : xplm_Menu_Unchecked);
 
     flight_loop_id = XPLMCreateFlightLoop(&flight_loop_ctx);
     return 1;

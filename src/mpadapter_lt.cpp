@@ -81,7 +81,7 @@ MpPlane_lt::MpPlane_lt(const std::string& flight_id, const std::string& icao, fl
         }
         y_ = probeinfo.locationY;
 
-        LogMsg("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
+        LogMsgDebug("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
                door_info_[0].x, door_info_[0].y, door_info_[0].z);
     } else {
         LogMsg("pid={:03}, {}: door 1 is not defined in door_info_map, deactivating slot", id_, icao_);
@@ -104,7 +104,7 @@ void MpPlane_lt::update(bool beacon) {
     if (!beacon_on_ && state_ == kCantDock && now > state_change_ts_ + 60.0f)
         state_ = kParked;
 
-    LogMsg("MP update: pid={:03}, icao: {}, id: {}, beacon: {}, parkbrake_set: {}, state: {}", id_, icao_,
+    LogMsgDebug("MP update: pid={:03}, icao: {}, id: {}, beacon: {}, parkbrake_set: {}, state: {}", id_, icao_,
            flight_id_, beacon_on_, parkbrake_set_, state_str_[state_]);
 }
 
@@ -178,7 +178,7 @@ float MpAdapter_lt::update() {
         OsPlane& plane = *(it->second);
 
         if (!lt_planes.contains(key)) {
-            LogMsg("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
+            LogMsgDebug("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
             it = mp_planes_.erase(it);
         } else
             ++it;
@@ -186,6 +186,6 @@ float MpAdapter_lt::update() {
 
 
     if (!mp_planes_.empty())
-        LogMsg("------------------ MP active planes found: {} -----------------", mp_planes_.size());
+        LogMsgDebug("------------------ MP active planes found: {} -----------------", mp_planes_.size());
     return kDefaultWait;
 }

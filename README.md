@@ -154,12 +154,13 @@ BATC, VAT and TGXP give the visually most pleasing rendition.
 
 ## Usage
 The openSAM plugin defines commands:
-- "Dock jetway"   -> openSAM/dock_jwy
-- "Undock jetway" -> openSAM/undock_jwy
-- "Toggle UI"     -> openSAM/toggle_ui
-- "Toggle jetway" -> openSAM/toggle_jwy
+- "Dock jetway"            -> openSAM/dock_jwy
+- "Undock jetway"          -> openSAM/undock_jwy
+- "Toggle UI"              -> openSAM/toggle_ui
+- "Toggle jetway"          -> openSAM/toggle_jwy
+- "Toggle Debug Logging"   -> openSAM/toggle_debug_logging"
 
-The first three commands are accessible through the menu as well.
+Some of these commands are accessible through the menu as well.
 
 openSAM augments XP12's standard command "sim/ground_ops/jetway":
 - if there is a SAM jetway operate it

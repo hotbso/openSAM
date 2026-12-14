@@ -96,12 +96,12 @@ bool CollisionCheck(const Vec2& S1, const Vec2& E1, const Vec2& S2, const Vec2& 
         return false;
     float s = det(C, B) / d;
     float t = det(A, C) / d;
-    // LogMsg("collision check between start1: ({:.2}, {:.2}), end1: ({:.2}, {:.2}) and start2: ({:.2}, {:.2}), end2: ({:.2}, {:.2}), s = {:.2}, t = {:.2}",
+    // LogMsgDebug("collision check between start1: ({:.2}, {:.2}), end1: ({:.2}, {:.2}) and start2: ({:.2}, {:.2}), end2: ({:.2}, {:.2}), s = {:.2}, t = {:.2}",
     //     S1.x, S1.z, E1.x, E1.z, S2.x, S2.z, E2.x, E2.z, s, t);
 
     // we allow a bit of leeway for the start and end points
     if (is_between(t, -0.1f, 1.1f) && is_between(s, -0.1f, 1.1f)) {
-        LogMsg("collision detected");
+        LogMsgDebug("collision detected");
         return true;
     }
 
@@ -157,7 +157,7 @@ void JwCtrl::XzToSamDref(float cabin_x, float cabin_z, float& rot1, float& exten
         float net_length = dist + jw_->cabin_length_ * std::cos(r2 * kD2R);
         float sin_rot3 = -(y_ - docked_y_) / net_length;
         if (std::abs(sin_rot3) > 1.0f) {
-            LogMsg("data corrupted");
+            LogMsgDebug("data corrupted");
             *rot3 = 0.0f;
             error_disabled = true;
             return;
@@ -221,7 +221,7 @@ bool operator<(const JwCtrl& a, const JwCtrl& b) noexcept{
 // filter list of jetways jws[]for candidates and add them to nearest_jws[]
 static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
                              std::unordered_map<Jetway*, bool> near_jws_map, std::vector<JwCtrl>& nearest_jws) {
-    LogMsg("pid={:03}, Filter for door {}", plane_info.id, i_door);
+    LogMsgDebug("pid={:03}, Filter for door {}", plane_info.id, i_door);
 
     const DoorInfo& door_info = plane_info.door_info[i_door];
 
@@ -240,7 +240,7 @@ static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
         bool have_duplicate = false;
         for (const auto& jwc : nearest_jws)
             if (jwc.jw_ == jw) {
-                LogMsg("pid={:03}, skipping duplicate candidate {}", plane_info.id, jw->name_);
+                LogMsgDebug("pid={:03}, skipping duplicate candidate {}", plane_info.id, jw->name_);
                 have_duplicate = true;
                 break;
             }
@@ -248,7 +248,7 @@ static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
         if (have_duplicate)
             continue;
 
-        // LogMsg("pid={:03d}, {} door {}, global: x: {:5.3f}, z: {:5.3f}, y: {:5.3f}, psi: {:4.1f}", plane.id_,
+        // LogMsgDebug("pid={:03d}, {} door {}, global: x: {:5.3f}, z: {:5.3f}, y: {:5.3f}, psi: {:4.1f}", plane.id_,
         //     jw->name_, jw->door_, jw->x_, jw->z_, jw->y_, jw->psi_);
 
         // set up a tentative JwCtrl ...
@@ -260,21 +260,21 @@ static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
             is_between(fem::RA(njw.psi_ + jw->initial_rot1_), -130.0f, 20.0f) ||  // on the right side or pointing away
             njw.x_ < -80.0f || std::abs(njw.z_) > 80.0f) {                       // or far away
             if (std::abs(njw.x_) < 120.0f && std::abs(njw.z_) < 120.0f)  // don't pollute the log with jws VERY far away
-                LogMsg(
+                LogMsgDebug(
                     "pid={:03}, too far or pointing away: {}, x: {:.2}, z: {:.2}, (njw.psi + jw->initial_rot1_): {:0.1f}",
                     plane_info.id, jw->name_, njw.x_, njw.z_, njw.psi_ + jw->initial_rot1_);
             continue;
         }
 
         if (!njw.CheckConstraints()) {
-            LogMsg("jw: {} for door {}, rot1: {:0.1f}, rot2: {:0.1f}, rot3: {:0.1f}, extent: {:0.1f}", jw->name_,
+            LogMsgDebug("jw: {} for door {}, rot1: {:0.1f}, rot2: {:0.1f}, rot3: {:0.1f}, extent: {:0.1f}", jw->name_,
                    jw->door_, njw.docked_rot1_, njw.docked_rot2_, njw.docked_rot3_, njw.docked_extent_);
-            LogMsg("  does not fulfil min max criteria in opensam.xml");
+            LogMsgDebug("  does not fulfil min max criteria in opensam.xml");
             continue;
         }
 
         // ... survived, add to list
-        LogMsg(
+        LogMsgDebug(
             "--> pid={:03}, candidate {}, door {}, door frame: x: {:5.3f}, z: {:5.3f}, y: {:5.3f}, psi: {:4.1f}, "
             "rot1: {:0.1f}, extent: {:.1f}",
             plane_info.id, jw->name_, jw->door_, njw.x_, njw.z_, njw.y_, njw.psi_,
@@ -284,7 +284,7 @@ static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
     }
 
     if (invisible_jws > 0)
-        LogMsg("skipped {} invisible of {} total jetways", invisible_jws, near_jws_map.size());
+        LogMsgDebug("skipped {} invisible of {} total jetways", invisible_jws, near_jws_map.size());
 }
 
 // find nearest jetways, order by door number, hopefully
@@ -292,7 +292,7 @@ static void FilterCandidates(const JwCtrlPlaneInfo& plane_info, int i_door,
 int JwCtrl::FindNearestJetways(const JwCtrlPlaneInfo& plane_info, std::vector<JwCtrl>& nearest_jws) {
     int n_doors = plane_info.door_info.size();
     if (n_doors == 0) {
-        LogMsg("acf has no doors!");
+        LogMsgDebug("acf has no doors!");
         return 0;
     }
 
@@ -310,12 +310,12 @@ int JwCtrl::FindNearestJetways(const JwCtrlPlaneInfo& plane_info, std::vector<Jw
     std::unordered_map<Jetway*, bool> near_jws_map =
         jw_quadtree.FindInBox(search_box, [](const Jetway* jw) { return !jw->is_undefined_; });
     if (near_jws_map.empty()) {
-        LogMsg("no jetways found around plane position, in a box of {:0.1f} m around ll: ({:.6}, {:.6})", kMaxDist,
+        LogMsgDebug("no jetways found around plane position, in a box of {:0.1f} m around ll: ({:.6}, {:.6})", kMaxDist,
                plane_lat, plane_lon);
         return 0;
     }
 
-    LogMsg("found {} jetways around plane position", near_jws_map.size());
+    LogMsgDebug("found {} jetways around plane position", near_jws_map.size());
 
     nearest_jws.clear();
     for (int i = 0; i < n_doors; i++)
@@ -332,14 +332,14 @@ int JwCtrl::FindNearestJetways(const JwCtrlPlaneInfo& plane_info, std::vector<Jw
 
         Vec2 start1{nearest_jws[1].x_, nearest_jws[1].z_};
         Vec2 end1{nearest_jws[1].docked_x_, nearest_jws[1].docked_z_};
-        LogMsg("nearest jw 0 {}: start: ({:.2}, {:.2}), end: ({:.2}, {:.2})", nearest_jws[0].jw_->name_, start0.x, start0.z, end0.x, end0.z);
-        LogMsg("nearest jw 1 {}: start: ({:.2}, {:.2}), end: ({:.2}, {:.2})", nearest_jws[1].jw_->name_, start1.x, start1.z, end1.x, end1.z);
+        LogMsgDebug("nearest jw 0 {}: start: ({:.2}, {:.2}), end: ({:.2}, {:.2})", nearest_jws[0].jw_->name_, start0.x, start0.z, end0.x, end0.z);
+        LogMsgDebug("nearest jw 1 {}: start: ({:.2}, {:.2}), end: ({:.2}, {:.2})", nearest_jws[1].jw_->name_, start1.x, start1.z, end1.x, end1.z);
         bool collision = ::CollisionCheck(start0, end0, start1, end1);
-        LogMsg("collision check between nearest 2 jetways: {}", collision ? "collision" : "no collision");
+        LogMsgDebug("collision check between nearest 2 jetways: {}", collision ? "collision" : "no collision");
 
         // We run a collision check between the first 2
          if (collision) {
-            LogMsg("collision detected between the 2 nearest jetways, swapping them and hoping for the best");
+            LogMsgDebug("collision detected between the 2 nearest jetways, swapping them and hoping for the best");
             std::swap(nearest_jws[0], nearest_jws[1]);
         }
     }
@@ -372,7 +372,7 @@ int JwCtrl::FindNearestJetways(const JwCtrlPlaneInfo& plane_info, std::vector<Jw
 // check whether extended nearest njw would crash into parked njw2
 bool JwCtrl::CollisionCheck(const JwCtrl& njw2) {
     static constexpr float kJwWidth = 3.0f;  // m, we assume a width of the jetway for the collision check
-    LogMsg("collision check between extended nearest jw {} and parked jw {}", jw_->name_, njw2.jw_->name_);
+    LogMsgDebug("collision check between extended nearest jw {} and parked jw {}", jw_->name_, njw2.jw_->name_);
 
     // keep in mind the strange coordinate system with x right and z back
     // in order to get a "tradional" orientation we flip z. From a a top-down view we have x right, z up.
@@ -381,7 +381,7 @@ bool JwCtrl::CollisionCheck(const JwCtrl& njw2) {
 
     Vec2 s2{njw2.x_, -njw2.z_};
     Vec2 e2{njw2.parked_x_, -njw2.parked_z_};
-    LogMsg("checking line segments: start1: ({:.2}, {:.2}), end1: ({:.2}, {:.2}) and start2: ({:.2}, {:.2}), end2: ({:.2}, {:.2})",
+    LogMsgDebug("checking line segments: start1: ({:.2}, {:.2}), end1: ({:.2}, {:.2}) and start2: ({:.2}, {:.2}), end2: ({:.2}, {:.2})",
            s1.x, s1.z, e1.x, e1.z, s2.x, s2.z, e2.x, e2.z);
 
     Vec2 dir = e1 - s1;
@@ -407,9 +407,9 @@ bool JwCtrl::CollisionCheck(const JwCtrl& njw2) {
     Vec2 s2_right = s2 - ortho_dir;
     Vec2 e2_right = e2 - ortho_dir;
 
-    // LogMsg("expanded line segments for collision check: start1_left: ({:.2}, {:.2}), end1_left: ({:.2}, {:.2}) and start1_right: ({:.2}, {:.2}), end1_right: ({:.2}, {:.2})",
+    // LogMsgDebug("expanded line segments for collision check: start1_left: ({:.2}, {:.2}), end1_left: ({:.2}, {:.2}) and start1_right: ({:.2}, {:.2}), end1_right: ({:.2}, {:.2})",
     //     s1_left.x, s1_left.z, e1_left.x, e1_left.z, s1_right.x, s1_right.z, e1_right.x, e1_right.z);
-    // LogMsg("expanded line segments for collision check: start2_left: ({:.2}, {:.2}), end2_left: ({:.2}, {:.2}) and start2_right: ({:.2}, {:.2}), end2_right: ({:.2}, {:.2})",
+    // LogMsgDebug("expanded line segments for collision check: start2_left: ({:.2}, {:.2}), end2_left: ({:.2}, {:.2}) and start2_right: ({:.2}, {:.2}), end2_right: ({:.2}, {:.2})",
     //     s2_left.x, s2_left.z, e2_left.x, e2_left.z, s2_right.x, s2_right.z, e2_right.x, e2_right.z);
 
     // check s1_left against all 4 walls of the parked jetway
@@ -437,14 +437,14 @@ bool JwCtrl::RotateWheelBase(float dt) {
     else if (delta_rot < -90.0f)
         delta_rot += 180.0f;
 
-    // LogMsg("wb_rot_: {:.2}, delta_rot: {:.2}, wheelrotatec: {:.2}", wb_rot_, delta_rot, jw_->wheelrotatec_);
+    // LogMsgDebug("wb_rot_: {:.2}, delta_rot: {:.2}, wheelrotatec: {:.2}", wb_rot_, delta_rot, jw_->wheelrotatec_);
 
     // wheel base rotation
     bool done = true;
     float d_rot;
     if (std::abs(delta_rot) > 2.0f) {
         d_rot = dt * kTurnSpeed;
-        // LogMsg("turning wheel base by {:.2}°", d_rot);
+        // LogMsgDebug("turning wheel base by {:.2}°", d_rot);
         if (delta_rot < 0.0f)
             d_rot = -d_rot;
 
@@ -507,7 +507,7 @@ bool JwCtrl::Rotate2(float rot2, float dt) {
 void JwCtrl::AnimateWheels(float ds) {
     if (std::abs(fem::RA(wb_rot_ - jw_->wheelrotatec_)) > 90.0f)
         ds = -ds;
-    // LogMsg("wb_rot_: {:.2}, wheelrotatec: {:.2}, ds: {:0.3f}", wb_rot_, jw_->wheelrotatec_, ds);
+    // LogMsgDebug("wb_rot_: {:.2}, wheelrotatec: {:.2}, ds: {:0.3f}", wb_rot_, jw_->wheelrotatec_, ds);
 
     float da_ds = (ds / jw_->wheel_diameter_) / kD2R;
 
@@ -527,7 +527,7 @@ bool JwCtrl::DockDrive() {
     auto UpdateParams = [this]() {
         // guard against a hung animation
         if (now > timeout_) {
-            LogMsg("pid={:03} dock_drive() timeout!", plane_id_);
+            LogMsgDebug("pid={:03} dock_drive() timeout!", plane_id_);
             state_ = kDocked;
             jw_->rotate1_ = docked_rot1_;
             jw_->rotate2_ = docked_rot2_;
@@ -548,7 +548,7 @@ bool JwCtrl::DockDrive() {
 
         if (state_ == kToAp) {
             if (wait_wb_rot_) {
-                // LogMsg("TO_AP: waiting for wb rotation");
+                // LogMsgDebug("TO_AP: waiting for wb rotation");
                 if (!RotateWheelBase(dt))
                     return false;
                 wait_wb_rot_ = false;
@@ -558,10 +558,10 @@ bool JwCtrl::DockDrive() {
             float tgt_z = ap_z_;
 
             float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-            // LogMsg("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
+            // LogMsgDebug("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
             if (std::abs(tgt_x - cabin_x_) < eps && std::abs(tgt_z - cabin_z_) < eps) {
                 state_ = kAtAp;
-                // LogMsg("align point reached reached");
+                // LogMsgDebug("align point reached reached");
                 return false;
             }
 
@@ -583,7 +583,7 @@ bool JwCtrl::DockDrive() {
             cabin_x_ += std::cos(drive_angle * kD2R) * ds;
             cabin_z_ += std::sin(drive_angle * kD2R) * ds;
 
-            // LogMsg("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, drive_angle: {:.2}, wb_rot_: {:.2}",
+            // LogMsgDebug("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, drive_angle: {:.2}, wb_rot_: {:.2}",
             //     rot1_d, docked_x_, cabin_z_, drive_angle, wb_rot_);
 
             if (!RotateWheelBase(dt)) {
@@ -598,7 +598,7 @@ bool JwCtrl::DockDrive() {
                 float angle_to_door = std::atan2(docked_z_ - cabin_z_, docked_x_ - cabin_x_) / kD2R;
                 tgt_rot2 = fem::RA(angle_to_door + 90.0f - psi_ - jw_->rotate1_);  // point to door
             }
-            // LogMsg("jw_->rotate2_: {:0.1f}, tgt_rot2: {:0.1f}, tgt_rot2: {:0.1f}", jw_->rotate2_, tgt_rot2, tgt_rot2);
+            // LogMsgDebug("jw_->rotate2_: {:0.1f}, tgt_rot2: {:0.1f}, tgt_rot2: {:0.1f}", jw_->rotate2_, tgt_rot2, tgt_rot2);
 
             Rotate2(tgt_rot2, dt);
             Rotate1Extend();
@@ -618,7 +618,7 @@ bool JwCtrl::DockDrive() {
 
         if (state_ == kToDoor) {
             if (wait_wb_rot_) {
-                // LogMsg("TO_AP: waiting for wb rotation");
+                // LogMsgDebug("TO_AP: waiting for wb rotation");
                 if (!RotateWheelBase(dt))
                     return false;
                 wait_wb_rot_ = false;
@@ -627,7 +627,7 @@ bool JwCtrl::DockDrive() {
             double tgt_x = docked_x_;
             cabin_x_ = std::min(cabin_x_, tgt_x);  // don't drive beyond the target point
 
-            // LogMsg("to door: rot1_d: {:.2f}, cur_cabin_x_: {:0.3f}, cabin_z_: {:0.3f}", rot1_d, cur_cabin_x_,
+            // LogMsgDebug("to door: rot1_d: {:.2f}, cur_cabin_x_: {:0.3f}, cabin_z_: {:0.3f}", rot1_d, cur_cabin_x_,
             //     cabin_z_);
 
             // ramp down speed when approaching the plane
@@ -638,7 +638,7 @@ bool JwCtrl::DockDrive() {
             float ds = dt * drive_speed;
 
             cabin_x_ += ds;
-            // LogMsg("cabin_x_: {:0.3f}, cabin_z_: {:0.3f}", cabin_x_, cabin_z_);
+            // LogMsgDebug("cabin_x_: {:0.3f}, cabin_z_: {:0.3f}", cabin_x_, cabin_z_);
 
             wb_rot_ = fem::RA(-rot1_d);
             if (!RotateWheelBase(dt)) {
@@ -651,10 +651,10 @@ bool JwCtrl::DockDrive() {
             AnimateWheels(ds);
 
             float eps = std::max(2.0f * dt * kDriveSpeed, 0.05f);
-            // LogMsg("eps: {:0.3f}, d_x: {:0.3f}", eps, std::abs(tgt_x - cabin_x_));
+            // LogMsgDebug("eps: {:0.3f}, d_x: {:0.3f}", eps, std::abs(tgt_x - cabin_x_));
             if (std::abs(tgt_x - cabin_x_) < eps) {
                 state_ = kAtDoor;
-                LogMsg("door reached");
+                LogMsgDebug("door reached");
                 jw_->warnlight_ = 0;
                 jw_->AlertOff();
                 // FALLTHROUGH to close canopy
@@ -665,7 +665,7 @@ bool JwCtrl::DockDrive() {
             // close canopy
             if (jw_->canopy_ < 0.98f) {
                 jw_->canopy_ += dt / kCanopyCloseTime;
-                // LogMsg("closing canopy: {:.2}", jw_->canopy_);
+                // LogMsgDebug("closing canopy: {:.2}", jw_->canopy_);
                 if (jw_->canopy_ > 1.0f)
                     jw_->canopy_ = 1.0f;
                 return false;
@@ -673,7 +673,7 @@ bool JwCtrl::DockDrive() {
 
             jw_->canopy_ = 1.0f;
             state_ = kDocked;
-            LogMsg("docked");
+            LogMsgDebug("docked");
             return true;
         }
 
@@ -697,7 +697,7 @@ bool JwCtrl::UndockDrive() {
     auto UpdateParams = [this]() {
         // guard against a hung animation
         if (now > timeout_) {
-            LogMsg("pid={:03} UndockDrive() timeout!", plane_id_);
+            LogMsgDebug("pid={:03} UndockDrive() timeout!", plane_id_);
             state_ = kParked;
             jw_->Reset();
             return true;  // -> done
@@ -715,7 +715,7 @@ bool JwCtrl::UndockDrive() {
             // first step: open canopy
             if (jw_->canopy_ > 0.02f) {
                 jw_->canopy_ -= dt / kCanopyCloseTime;
-                // LogMsg("opening canopy: {:.2}", jw_->canopy_);
+                // LogMsgDebug("opening canopy: {:.2}", jw_->canopy_);
                 if (jw_->canopy_ < 0.0f)
                     jw_->canopy_ = 0.0f;
 
@@ -726,7 +726,7 @@ bool JwCtrl::UndockDrive() {
             jw_->canopy_ = 0.0f;
 
             if (wait_wb_rot_) {
-                // LogMsg("TO_AP: waiting for wb rotation");
+                // LogMsgDebug("TO_AP: waiting for wb rotation");
                 if (!RotateWheelBase(dt)) {
                     return false;
                 }
@@ -736,10 +736,10 @@ bool JwCtrl::UndockDrive() {
             float tgt_x = ap_x_;
             float tgt_z = ap_z_;
             float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-            // LogMsg("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
+            // LogMsgDebug("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
             if (std::abs(tgt_x - cabin_x_) < eps && std::abs(tgt_z - cabin_z_) < eps) {
                 state_ = kAtAp;
-                LogMsg("align point reached reached");
+                LogMsgDebug("align point reached reached");
                 return false;
             }
 
@@ -748,7 +748,7 @@ bool JwCtrl::UndockDrive() {
 
             cabin_x_ += std::cos(drive_angle * kD2R) * ds;
             cabin_z_ += std::sin(drive_angle * kD2R) * ds;
-            // LogMsg("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
+            // LogMsgDebug("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
             //        rot1_d, cabin_x_, cabin_z_, wheel_x, wheel_z, drive_angle);
 
             wb_rot_ = fem::RA(drive_angle - rot1_d);
@@ -769,7 +769,7 @@ bool JwCtrl::UndockDrive() {
 
         if (state_ == kToPark) {
             if (wait_wb_rot_) {
-                // LogMsg("TO_AP: waiting for wb rotation");
+                // LogMsgDebug("TO_AP: waiting for wb rotation");
                 if (!RotateWheelBase(dt)) {
                     return false;
                 }
@@ -779,7 +779,7 @@ bool JwCtrl::UndockDrive() {
             float tgt_x = parked_x_;
             float tgt_z = parked_z_;
 
-            // LogMsg("to park: rot1_d: {:.2f}, cabin_x_: {:0.3f}, docked_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}",
+            // LogMsgDebug("to park: rot1_d: {:.2f}, cabin_x_: {:0.3f}, docked_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}",
             //     rot1_d, cabin_x_, docked_z_, wheel_x, wheel_z);
 
             double ds = dt * kDriveSpeed;
@@ -796,7 +796,7 @@ bool JwCtrl::UndockDrive() {
 
             cabin_x_ += std::cos(drive_angle * kD2R) * ds;
             cabin_z_ += std::sin(drive_angle * kD2R) * ds;
-            // LogMsg("to parked: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
+            // LogMsgDebug("to parked: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
             //        rot1_d, cabin_x_, cabin_z_, wheel_x, wheel_z, drive_angle);
 
             if (!RotateWheelBase(dt)) {
@@ -811,14 +811,14 @@ bool JwCtrl::UndockDrive() {
             AnimateWheels(ds);
 
             float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-            // LogMsg("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
+            // LogMsgDebug("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
             if (std::abs(tgt_x - cabin_x_) < eps && std::abs(tgt_z - cabin_z_) < eps) {
                 state_ = kParked;
                 jw_->warnlight_ = 0;
                 jw_->AlertOff();
                 // after a valid undock save the current position as the parked position,
                 // so we avoid the micro jumps from a Reset() call
-                LogMsg("park position reached, saving current position as parked position");
+                LogMsgDebug("park position reached, saving current position as parked position");
                 jw_->initial_extent_ = jw_->extent_;
                 jw_->initial_rot1_ = jw_->rotate1_;
                 jw_->initial_rot2_ = jw_->rotate2_;
@@ -839,7 +839,7 @@ bool JwCtrl::UndockDrive() {
                 // first step: open canopy
                 if (jw_->canopy_ > 0.02f) {
                     jw_->canopy_ -= dt / kCanopyCloseTime;
-                    // LogMsg("opening canopy: {:.2}", jw_->canopy_);
+                    // LogMsgDebug("opening canopy: {:.2}", jw_->canopy_);
                     if (jw_->canopy_ < 0.0f)
                         jw_->canopy_ = 0.0f;
 
@@ -850,7 +850,7 @@ bool JwCtrl::UndockDrive() {
                 jw_->canopy_ = 0.0f;
 
                 if (wait_wb_rot_) {
-                    // LogMsg("TO_AP: waiting for wb rotation");
+                    // LogMsgDebug("TO_AP: waiting for wb rotation");
                     if (!RotateWheelBase(dt)) {
                         return false;
                     }
@@ -860,10 +860,10 @@ bool JwCtrl::UndockDrive() {
                 float tgt_x = ap_x_;
                 float tgt_z = ap_z_;
                 float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-                // LogMsg("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
+                // LogMsgDebug("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
                 if (std::abs(tgt_x - cabin_x_) < eps && std::abs(tgt_z - cabin_z_) < eps) {
                     state_ = kAtAp;
-                    LogMsg("align point reached reached");
+                    LogMsgDebug("align point reached reached");
                     return false;
                 }
 
@@ -872,7 +872,7 @@ bool JwCtrl::UndockDrive() {
 
                 cabin_x_ += std::cos(drive_angle * kD2R) * ds;
                 cabin_z_ += std::sin(drive_angle * kD2R) * ds;
-                // LogMsg("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
+                // LogMsgDebug("to ap: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
                 //        rot1_d, cabin_x_, cabin_z_, wheel_x, wheel_z, drive_angle);
 
                 wb_rot_ = fem::RA(drive_angle - rot1_d);
@@ -893,7 +893,7 @@ bool JwCtrl::UndockDrive() {
 
             if (state_ == kToPark) {
                 if (wait_wb_rot_) {
-                    // LogMsg("TO_AP: waiting for wb rotation");
+                    // LogMsgDebug("TO_AP: waiting for wb rotation");
                     if (!RotateWheelBase(dt)) {
                         return false;
                     }
@@ -903,7 +903,7 @@ bool JwCtrl::UndockDrive() {
                 float tgt_x = parked_x_;
                 float tgt_z = parked_z_;
 
-                // LogMsg("to park: rot1_d: {:.2f}, cabin_x_: {:0.3f}, docked_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}",
+                // LogMsgDebug("to park: rot1_d: {:.2f}, cabin_x_: {:0.3f}, docked_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}",
                 //     rot1_d, cabin_x_, docked_z_, wheel_x, wheel_z);
 
                 double ds = dt * kDriveSpeed;
@@ -920,7 +920,7 @@ bool JwCtrl::UndockDrive() {
 
                 cabin_x_ += std::cos(drive_angle * kD2R) * ds;
                 cabin_z_ += std::sin(drive_angle * kD2R) * ds;
-                // LogMsg("to parked: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
+                // LogMsgDebug("to parked: rot1_d: {:.2f}, cabin_x_: {:0.3f}, cabin_z_: {:0.3f}, wheel_x: {:0.3f}, wheel_z: {:0.3f}, drive_angle: {:.2}",
                 //        rot1_d, cabin_x_, cabin_z_, wheel_x, wheel_z, drive_angle);
 
                 if (!RotateWheelBase(dt)) {
@@ -935,14 +935,14 @@ bool JwCtrl::UndockDrive() {
                 AnimateWheels(ds);
 
                 float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-                // LogMsg("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
+                // LogMsgDebug("eps: {:0.3f}, {:0.3f}, {:0.3f}", eps, std::abs(tgt_x - cabin_x_), std::abs(tgt_z - cabin_z_));
                 if (std::abs(tgt_x - cabin_x_) < eps && std::abs(tgt_z - cabin_z_) < eps) {
                     state_ = kParked;
                     jw_->warnlight_ = 0;
                     jw_->AlertOff();
                     // after a valid undock save the current position as the parked position,
                     // so we avoid the micro jumps from a Reset() call
-                    LogMsg("park position reached, saving current position as parked position");
+                    LogMsgDebug("park position reached, saving current position as parked position");
                     jw_->initial_extent_ = jw_->extent_;
                     jw_->initial_rot1_ = jw_->rotate1_;
                     jw_->initial_rot2_ = jw_->rotate2_;

@@ -62,7 +62,7 @@ class MpPlane_batc : public OsPlane {
     ~MpPlane_batc() override {}
 
     // -> false when the plane should be deleted
-    bool update(int intent, bool do_log);
+    bool update(int intent);
 
     bool auto_mode() const override { return true; }
     bool dock_requested() override { return true; }
@@ -75,7 +75,7 @@ MpPlane_batc::MpPlane_batc(std::string_view flight_id, std::string_view acf_type
     on_ground_ = true;  // otherwise we were not here
     parkbrake_set_ = true;
 
-    LogMsg("pid={:03}, constructing MpPlane {}/{}", id_, flight_id_, acf_type);
+    LogMsgDebug("pid={:03}, constructing MpPlane {}/{}", id_, flight_id_, acf_type);
 
     // first an optional translation to a generic icao code
     icao_ = acf_type;
@@ -103,13 +103,13 @@ MpPlane_batc::MpPlane_batc(std::string_view flight_id, std::string_view acf_type
 
     psi_ = psi;
 
-    LogMsg("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
+    LogMsgDebug("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
         door_info_[0].x, door_info_[0].y, door_info_[0].z);
 
     state_ = kIdle;
 }
 
-bool MpPlane_batc::update(int intent, bool do_log) {
+bool MpPlane_batc::update(int intent) {
     if (state_ == kDisabled)
         return true;  // keep the slot, so the plane is not constructed again and again
 
@@ -127,9 +127,8 @@ bool MpPlane_batc::update(int intent, bool do_log) {
     if (!beacon_on_ && state_ == kCantDock && now > state_change_ts_ + 60.0f)
         state_ = kParked;
 
-    if (do_log)
-        LogMsg("MP update: pid={:03}, icao: {}, id: {}, intent: {}, beacon: {}, state: {}", id_, icao_,
-           flight_id_, intent, beacon_on_, state_str_[state_]);
+    LogMsgDebug("MP update: pid={:03}, icao: {}, id: {}, intent: {}, beacon: {}, state: {}", id_, icao_, flight_id_,
+                intent, beacon_on_, state_str_[state_]);
     return true;
 }
 
@@ -184,7 +183,7 @@ float MpAdapter_batc::update() {
 
     if (n_planes > vector_size_) {
         vector_size_ = std::max(n_planes + 50, 200);
-        LogMsg("allocated vector_size_ {}", vector_size_);
+        LogMsgDebug("allocated vector_size_ {}", vector_size_);
         id_val_ = std::make_unique_for_overwrite<int[]>(vector_size_);
         on_ground_val_ = std::make_unique_for_overwrite<int[]>(vector_size_);
         jetway_val_ = std::make_unique_for_overwrite<int[]>(vector_size_);
@@ -213,12 +212,6 @@ float MpAdapter_batc::update() {
     std::unordered_map<std::string, bool> dref_planes;
     dref_planes.reserve(n_planes * 2);
 
-    bool do_log{false};
-    if (now > log_ts_) {
-        do_log = true;
-        log_ts_ = now + kLogDelta;
-    }
-
     int spawn_remain = kSpawnPerRun;
     for (int i = 0; i < n_planes; i++) {
         if (!on_ground_val_[i] || std::hypot(x_val_[i] - my_plane->x(), z_val_[i] - my_plane->z()) > kMpMaxDist)
@@ -239,7 +232,7 @@ float MpAdapter_batc::update() {
         auto it = mp_planes_.find(key);
         if (it != mp_planes_.end()) {
             MpPlane_batc* mp_plane = static_cast<MpPlane_batc*>(it->second.get());
-            if (mp_plane->update(intent, do_log))
+            if (mp_plane->update(intent))
                 dref_planes[key] = true;
             // else: not in dref_planes -> deleted below
         } else {
@@ -259,14 +252,14 @@ float MpAdapter_batc::update() {
         OsPlane& plane = *(it->second);
 
         if (!dref_planes.contains(key)) {
-            LogMsg("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
+            LogMsgDebug("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
             it = mp_planes_.erase(it);
         } else
             ++it;
     }
 
-    if (do_log && !mp_planes_.empty())
-        LogMsg("------------------ MP active planes found: {} -----------------", mp_planes_.size());
+    if (!mp_planes_.empty())
+        LogMsgDebug("------------------ MP active planes found: {} -----------------", mp_planes_.size());
 
     return 2.0f;
 }

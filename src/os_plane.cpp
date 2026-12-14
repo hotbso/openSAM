@@ -29,16 +29,16 @@ int OsPlane::id_base_;
 static const float kAnimInterval = -1;  // s for debugging or -1 for frame loop
 
 const char* const OsPlane::state_str_[] = {"DISABLED", "IDLE",   "PARKED",    "SELECT_JWS", "CAN_DOCK",
-                                         "DOCKING",  "DOCKED", "UNDOCKING", "CANT_DOCK"};
+                                        "DOCKING",  "DOCKED", "UNDOCKING", "CANT_DOCK"};
 
 OsPlane::~OsPlane() {
-    LogMsg("pid={:03}, Plane destructor, state: {}, active_jws: {}", id_, state_str_[state_], active_jws_.size());
+    LogMsgDebug("pid={:03}, Plane destructor, state: {}, active_jws: {}", id_, state_str_[state_], active_jws_.size());
     if (kIdle <= state_) {
         for (int ajw_idx : active_jws_)
             nearest_jws_[ajw_idx].ResetJw();
     }
 
-    LogMsg("pid={:03}, Plane destructor finished", id_);
+    LogMsgDebug("pid={:03}, Plane destructor finished", id_);
 }
 
 // auto select active jetways
@@ -67,7 +67,7 @@ void OsPlane::AutoSelectJws() {
         nearest_jws_[i_jw].door_ = i_door;
         nearest_jws_[i_jw].selected_ = true;
         active_jws_.push_back(i_jw);
-        LogMsg("active jetway for door {}: {}", i_door, nearest_jws_[i_jw].name());
+        LogMsgDebug("pid={:03}, active jetway for door {}: {}", id_, i_door, nearest_jws_[i_jw].name());
         i_door++;
         if (i_door >= door_info_.size())
             break;
@@ -77,11 +77,13 @@ void OsPlane::AutoSelectJws() {
     }
 
     if (active_jws_.empty())
-        LogMsg("Oh no, no active jetways left in AutoSelectJws()!");
+        LogMsgDebug("pid={:03}, Oh no, no active jetways left in AutoSelectJws()!", id_);
 }
 
 // the state machine called from the flight loop
 float OsPlane::JwStateMachine() {
+    PushLogDebug pld(log_debug || id_ == 0);    // per default full logging only for my_plane
+
     if (state_ == kDisabled) {
         state_machine_next_ts_ = ::now + 2.0f;
         return 2.0f;
@@ -94,11 +96,11 @@ float OsPlane::JwStateMachine() {
 
     // only MyPlane has a meaningful CheckTeleportation() implementation
     if (state_ > kIdle && CheckParkedTeleportation()) {
-        LogMsg("teleportation detected!");
+        LogMsgDebug("teleportation detected!");
         prev_state_ = state_;
         state_ = new_state = kIdle;
         state_change_ts_ = now;
-        LogMsg("pid={:03}, new state: IDLE after teleportation", id_);
+        LogMsgDebug("new state: IDLE after teleportation");
         // FALLTHROUGH into IDLE below
     }
 
@@ -137,12 +139,12 @@ float OsPlane::JwStateMachine() {
             // falling through adds much concurrency to the MP case as unused jetways get unlocked much earlier
             nearest_jws_seqno_++;  // for detecting changes in the nearest jetway list by the UI
             new_state = state_ = kSelectJws;
-            LogMsg("pid={:03}, new state: SELECT_JWS", id_);
+            LogMsgDebug("pid={:03}, new state: SELECT_JWS", id_);
             // FALLTHROUGH
 
         case kSelectJws:
             if (beacon_on_) {
-                LogMsg("SELECT_JWS and beacon goes on");
+                LogMsgDebug("pid={:03}, SELECT_JWS and beacon goes on", id_);
                 new_state = kIdle;
                 break;
             }
@@ -160,7 +162,7 @@ float OsPlane::JwStateMachine() {
             if (active_jws_.size()) {
                 for (int ajw_idx : active_jws_) {
                     JwCtrl& ajw = nearest_jws_[ajw_idx];
-                    LogMsg("pid={:03}, setting up active jw for door: {}", id_, ajw.door_);
+                    LogMsgDebug("pid={:03}, setting up active jw for door: {}", id_, ajw.door_);
                     ajw.SetupForDoor(door_info_[ajw.door_]);
 
                     if (ajw.door_ == 0)  // slightly slant towards the nose cone for door LF1
@@ -178,13 +180,13 @@ float OsPlane::JwStateMachine() {
 
         case kCanDock:
             if (beacon_on_) {
-                LogMsg("CAN_DOCK and beacon goes on");
+                LogMsgDebug("pid={:03}, CAN_DOCK and beacon goes on", id_);
                 new_state = kIdle;
             }
 
             // mp planes always dock directly
             if (dock_requested() || toggle_requested()) {
-                LogMsg("pid={:03}, docking requested", id_);
+                LogMsgDebug("pid={:03}, docking requested", id_);
 
                 float start_ts = now + active_jws_.size() * 5.0f;
                 for (int ajw_idx : active_jws_) {
@@ -231,10 +233,10 @@ float OsPlane::JwStateMachine() {
             }
 
             if (beacon_on_)
-                LogMsg("pid={:03}, DOCKED and beacon goes on", id_);
+                LogMsgDebug("pid={:03}, DOCKED and beacon goes on", id_);
 
             if (beacon_on_ || undock_requested() || toggle_requested()) {
-                LogMsg("undocking requested");
+                LogMsgDebug("pid={:03}, undocking requested", id_);
 
                 float start_ts = now + active_jws_.size() * 5.0f;
                 for (int ajw_idx : active_jws_) {
@@ -269,7 +271,7 @@ float OsPlane::JwStateMachine() {
             break;
 
         default:
-            LogMsg("Bad state {}", (int)state_);
+            LogMsgDebug("pid={:03}, Bad state {}", id_, (int)state_);
             new_state = kDisabled;
             break;
     }
@@ -278,7 +280,7 @@ float OsPlane::JwStateMachine() {
 
     if (new_state != state_) {
         state_change_ts_ = now;
-        LogMsg("pid={:03}, jw state transition, {} -> {}, beacon: {}", id_, state_str_[state_], state_str_[new_state],
+        LogMsgDebug("pid={:03}, jw state transition, {} -> {}, beacon: {}", id_, state_str_[state_], state_str_[new_state],
                beacon_on_);
         state_ = new_state;
         state_machine_next_ts_ = 0.0f;

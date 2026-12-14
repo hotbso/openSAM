@@ -33,10 +33,6 @@ class MpAdapter {
     std::unordered_map<std::string, std::unique_ptr<OsPlane>> mp_planes_;
     MpAdapter() {};
 
-    // throttle logging
-    static constexpr float kLogDelta = 10.0f;
-    float log_ts_{};
-
    public:
     virtual ~MpAdapter();
     virtual const char* personality() const = 0;

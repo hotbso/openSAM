@@ -105,7 +105,7 @@ MpPlane_tgxp::MpPlane_tgxp(int slot, const std::string& flight_id, const std::st
             s.erase(0, pos + 1);
             if (token.find_first_of("0123456789") != std::string::npos) {
                 type_code = token;
-                LogMsg("extracted type code '{}'", type_code);
+                LogMsgDebug("extracted type code '{}'", type_code);
                 break;
             }
         }
@@ -139,7 +139,7 @@ MpPlane_tgxp::MpPlane_tgxp(int slot, const std::string& flight_id, const std::st
 
         psi_ = psi;
 
-        LogMsg("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
+        LogMsgDebug("pid={:03}, icao: {}, found door 1 in door_info_map: x: {:.2}, y: {:.2}, z: {:.2}", id_, icao_,
                door_info_[0].x, door_info_[0].y, door_info_[0].z);
     } else {
         LogMsg("pid={:03}, {}: door 1 is not defined in door_info_map, deactivating slot", id_, type_code);
@@ -162,7 +162,7 @@ void MpPlane_tgxp::update(bool beacon) {
     if (!beacon_on_ && state_ == kCantDock && now > state_change_ts_ + 60.0f)
         state_ = kParked;
 
-    LogMsg("MP update: pid={:03}, slot: {:02d}, icao: {}, id: {}, beacon: {}, parkbrake_set: {}, state: {}", id_, slot_,
+    LogMsgDebug("MP update: pid={:03}, slot: {:02d}, icao: {}, id: {}, beacon: {}, parkbrake_set: {}, state: {}", id_, slot_,
            icao_, flight_id_, beacon_on_, parkbrake_set_, state_str_[state_]);
 }
 
@@ -204,11 +204,11 @@ MpAdapter_tgxp::~MpAdapter_tgxp() {
 // static
 float MpAdapter_tgxp::update() {
     int n_planes = XPLMGetDatavi(flight_phase_dr, NULL, 0, 0);
-    LogMsg("MpPlane_tgxp drefs #: {}", n_planes);
+    LogMsgDebug("MpPlane_tgxp drefs #: {}", n_planes);
 
     if (n_planes > vector_size_) {
         vector_size_ = std::max(n_planes + 50, 200);
-        LogMsg("allocated vector_size_ {}", vector_size_);
+        LogMsgDebug("allocated vector_size_ {}", vector_size_);
         flight_phase_val_ = std::make_unique_for_overwrite<int[]>(vector_size_);
         traffic_type_val_ = std::make_unique_for_overwrite<int[]>(vector_size_);
         x_val_ = std::make_unique_for_overwrite<float[]>(vector_size_);
@@ -220,7 +220,7 @@ float MpAdapter_tgxp::update() {
     int s = std::max(XPLMGetDatab(acf_type_dr, nullptr, 0, 0), XPLMGetDatab(flight_id_dr, nullptr, 0, 0));
     if (s > byte_area_size_) {
         byte_area_size_ = s + 512;
-        LogMsg("allocated byte_area_size_ {}", byte_area_size_);
+        LogMsgDebug("allocated byte_area_size_ {}", byte_area_size_);
         acf_type_val_ = std::make_unique_for_overwrite<char[]>(byte_area_size_);
         flight_id_val_ = std::make_unique_for_overwrite<char[]>(byte_area_size_);
     }
@@ -234,13 +234,13 @@ float MpAdapter_tgxp::update() {
 
     char* acf_type_ptr = acf_type_val_.get();
     int acf_type_len = XPLMGetDatab(acf_type_dr, acf_type_ptr, 0, byte_area_size_);
-    LogMsg("acf_type_len: {}", acf_type_len);
+    LogMsgDebug("acf_type_len: {}", acf_type_len);
     if (acf_type_len > 0)
         acf_type_ptr[acf_type_len - 1] = '\0';
 
     char* flight_id_ptr = flight_id_val_.get();
     int flight_id_len = XPLMGetDatab(flight_id_dr, flight_id_ptr, 0, byte_area_size_);
-    LogMsg("flight_id_len: {}", flight_id_len);
+    LogMsgDebug("flight_id_len: {}", flight_id_len);
     if (flight_id_len > 0)
         flight_id_ptr[flight_id_len - 1] = '\0';
 
@@ -303,13 +303,13 @@ float MpAdapter_tgxp::update() {
         OsPlane& plane = *(it->second);
 
         if (!dref_planes.contains(key)) {
-            LogMsg("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
+            LogMsgDebug("pid={:03} key: {} not longer exists, deleted", plane.id_, key);
             it = mp_planes_.erase(it);
         } else
             ++it;
     }
 
     if (!mp_planes_.empty())
-        LogMsg("------------------ MP active planes found: {} -----------------", mp_planes_.size());
+        LogMsgDebug("------------------ MP active planes found: {} -----------------", mp_planes_.size());
     return 2.0f;
 }
