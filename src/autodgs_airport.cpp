@@ -456,7 +456,7 @@ void AdgsAirport::FlushUserCfg() {
 
 AdgsStandParams AdgsAirport::GetStandParams(int idx) const {
     assert(0 <= idx && idx < (int)stands_.size());
-    const AdgsStand& s = *dynamic_cast<AdgsStand*>(stands_[idx].get());
+    const AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     AdgsStandParams p;
 
     p.idx = idx;
@@ -473,28 +473,28 @@ AdgsStandParams AdgsAirport::GetStandParams(int idx) const {
 
 void AdgsAirport::SetDgsDistance(int idx, float distance) {
     assert(0 <= idx && idx < (int)stands_.size());
-    AdgsStand& s = *dynamic_cast<AdgsStand*>(stands_[idx].get());
+    AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     s.SetDistHeightLr(distance, s.dgs_height_, s.dgs_left_right_);
     user_cfg_changed_ = true;
 }
 
 void AdgsAirport::SetDgsHeight(int idx, float height) {
     assert(0 <= idx && idx < (int)stands_.size());
-    AdgsStand& s = *dynamic_cast<AdgsStand*>(stands_[idx].get());
+    AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     s.SetDistHeightLr(s.dgs_dist_, height, s.dgs_left_right_);
     user_cfg_changed_ = true;
 }
 
 void AdgsAirport::SetDgsLeftRight(int idx, float left_right) {
     assert(0 <= idx && idx < (int)stands_.size());
-    AdgsStand& s = *dynamic_cast<AdgsStand*>(stands_[idx].get());
+    AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     s.SetDistHeightLr(s.dgs_dist_, s.dgs_height_, left_right);
     user_cfg_changed_ = true;
 }
 
 void AdgsAirport::SetDgsType(int idx, int dgs_type, bool pole) {
     assert(0 <= idx && idx < (int)stands_.size());
-    AdgsStand& s = *dynamic_cast<AdgsStand*>(stands_[idx].get());
+    AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     s.SetDgsType(dgs_type, pole);
 
     if (dgs_type == kMarshaller && editor_mode_)
@@ -505,14 +505,14 @@ void AdgsAirport::SetDgsType(int idx, int dgs_type, bool pole) {
 
 void AdgsAirport::DgsMoveCloser() {
     if (active_stand_ >= 0) {
-        dynamic_cast<AdgsStand*>(stands_[active_stand_].get())->DgsMoveCloser();
+        static_cast<AdgsStand*>(stands_[active_stand_].get())->DgsMoveCloser();
         user_cfg_changed_ = true;
     }
 }
 
 void AdgsAirport::SetDgsType(int dgs_type) {
     if (active_stand_ >= 0) {
-        dynamic_cast<AdgsStand*>(stands_[active_stand_].get())->SetDgsType(dgs_type, dgs_type != kMarshaller);
+        static_cast<AdgsStand*>(stands_[active_stand_].get())->SetDgsType(dgs_type, dgs_type != kMarshaller);
         user_cfg_changed_ = true;
     }
 }
@@ -527,7 +527,7 @@ void AdgsAirport::Reset() {
 
 void AdgsAirport::CycleDgsType() {
     if (active_stand_ >= 0) {
-        dynamic_cast<AdgsStand*>(stands_[active_stand_].get())->CycleDgsType();
+        static_cast<AdgsStand*>(stands_[active_stand_].get())->CycleDgsType();
         user_cfg_changed_ = true;
     }
 }
@@ -551,7 +551,7 @@ void AdgsAirport::SetEditorMode(bool on_off) {
     if (editor_mode_) {
         // Set Marshallers to Arrival mode to make them visible in the editor.
         for (int i = 0; i < (int)stands_.size(); i++) {
-            auto s = dynamic_cast<AdgsStand*>(stands_[i].get());
+            auto s = static_cast<AdgsStand*>(stands_[i].get());
             if (s->dgs_type_ == kMarshaller && s->dgs_)
                 s->dgs_->SetMode(dgs::kArrival);
         }

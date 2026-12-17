@@ -38,8 +38,6 @@
 #include "flat_earth_math.h"
 namespace fem = flat_earth_math;
 
-static constexpr float kD2R = std::numbers::pi/180.0;
-
 static constexpr float kMaxDgs2StandX = 10.0f;  // max offset/distance from DGS to stand
 static constexpr float kMaxDgs2StandZ = 80.0f;
 static constexpr float kMaxDgsHdgtDiff = 10.0f;  // max heading difference between DGS and stand
@@ -55,7 +53,7 @@ OsStand::OsStand(const dgs::AptStand& as, const std::string& arpt_icao, float el
 }
 
 OsStand::~OsStand() {
-    LogMsg("OsStand '{}' destructed", name());
+    LogMsgDebug("OsStand '{}' destructed", name());
 }
 
 void OsStand::InstallDgs(const OsDgsCtx& ctx) {
@@ -71,8 +69,8 @@ void OsStand::InstallDgs(const OsDgsCtx& ctx) {
     drawinfo_.heading = psi;
 
     // extra pull forward to account for precision loss as obj_x/y/z is only float
-    float dx = -kExtraDz * std::sin(psi * kD2R);
-    float dz =  kExtraDz * std::cos(psi * kD2R);
+    float dx = -kExtraDz * fem::sin_d(psi);
+    float dz =  kExtraDz * fem::cos_d(psi);
     drawinfo_.x += dx;
     drawinfo_.z += dz;
 
@@ -145,23 +143,23 @@ const OsStand* OsAirport::FindStandForJw(double jw_x, double jw_z) {
         float dist = std::hypot(x_sl, z_sl);
         if (dist < min_dist) {
             min_dist = dist;
-            min_stand = dynamic_cast<const OsStand*>(stand.get());
+            min_stand = static_cast<const OsStand*>(stand.get());
         }
     }
 
     return min_stand;
 }
 
-int OsAirport::FindStandForObj(const OsDgsCtx& ctx) {
+OsStand* OsAirport::FindStandForObj(const OsDgsCtx& ctx) {
     // find a stand for an DGS object with the given local coordinates and heading in the current ref frame,
     // return index in stands_ or -1 if not found
 
-    int imin = -1;
-    float min_x = 1.0e10;
-    float max_z = -1.0e10;
+    OsStand* min_stand = nullptr;
+    float min_x = std::numeric_limits<float>::max();
+    float max_z = -std::numeric_limits<float>::max();
 
     for (int i = 0; i < (int)stands_.size(); ++i) {
-        OsStand* stand = dynamic_cast<OsStand*>(stands_[i].get());
+        OsStand* stand = static_cast<OsStand*>(stands_[i].get());
 
         // to stand local
         float obj_x_sl, obj_z_sl;
@@ -171,7 +169,6 @@ int OsAirport::FindStandForObj(const OsDgsCtx& ctx) {
         // and reasonably aligned with stand (or for SAM1 anti aligned)
         float dh = std::abs(fem::RA(stand->hdgt() - ctx.obj_psi));
         bool aligned;
-        aligned = dh < kMaxDgsHdgtDiff;
         if (ctx.dgs_type == kDgsType_SAM1_Legacy)
             aligned = (dh < kMaxDgsHdgtDiff || dh > (180.0f - kMaxDgsHdgtDiff));  // SAM1 legacy DGS can be turned 180°
         else if (ctx.turn_180)  // we know it's anti aligned
@@ -188,19 +185,21 @@ int OsAirport::FindStandForObj(const OsDgsCtx& ctx) {
             (((std::abs(obj_x_sl) < min_x) && (obj_z_sl > max_z)))) {
             min_x = std::abs(obj_x_sl);
             max_z = obj_z_sl;
-            imin = i;
+            min_stand = stand;
         }
     }
 
-    return imin;
+    return min_stand;
 }
 
 void OsAirport::ProcessPendingDgs(OsDgsCtx& ctx) {
     // process a newly identified DGS, e.g. by instancing it and associating it with a stand
-    // LogMsg("Processing pending DGS: type {}, height {:.1f}, turn_180 {}, obj_x {:.2f}, obj_y {:.2f}, obj_z {:.2f}, obj_psi "
+
+    // LogMsg("Processing pending DGS: type {}, height {:.1f}, turn_180 {}, obj_x {:.2f}, obj_y {:.2f}, obj_z {:.2f},
+    // obj_psi "
     //        "{:.1f}, lat {:.6f}, lon {:.6f}, altitude {:.2f}",
-    //        (int)ctx.dgs_type, ctx.height, ctx.turn_180 ? 1 : 0, ctx.obj_x, ctx.obj_y, ctx.obj_z, ctx.obj_psi, ctx.lat,
-    //        ctx.lon, ctx.altitude);
+    //        (int)ctx.dgs_type, ctx.height, ctx.turn_180 ? 1 : 0, ctx.obj_x, ctx.obj_y, ctx.obj_z, ctx.obj_psi,
+    //        ctx.lat, ctx.lon, ctx.altitude);
 
     if (ctx.ref_gen != ref_gen_) {
         // we must retransform
@@ -211,24 +210,23 @@ void OsAirport::ProcessPendingDgs(OsDgsCtx& ctx) {
         ctx.obj_y = (float)y;
         ctx.obj_z = (float)z;
         ctx.ref_gen = ref_gen_;
-        LogMsg("retransformed DGS to new ref frame: obj_x {:.2f}, obj_y {:.2f}, obj_z {:.2f}", ctx.obj_x, ctx.obj_y, ctx.obj_z);
+        LogMsg("retransformed DGS to new ref frame: obj_x {:.2f}, obj_y {:.2f}, obj_z {:.2f}", ctx.obj_x, ctx.obj_y,
+               ctx.obj_z);
     }
 
-    int istand = FindStandForObj(ctx);
-
-    if (istand < 0) {
-        LogMsg("No stand found for DGS at lat {:.6f}, lon {:.6f}, altitude {:.2f}", ctx.lat, ctx.lon, ctx.altitude);
+    OsStand* stand = FindStandForObj(ctx);
+    if (stand == nullptr) {
+        LogMsg("No stand found for DGS at ll:({:.6f}, {:.6f}), altitude {:.2f}", ctx.lat, ctx.lon, ctx.altitude);
         return;
     }
 
     // TODO: check whether it isw already associated, reidentify after ref frame shift etc.
-    LogMsg("Associating DGS of type {} to stand '{}'", (int)ctx.dgs_type, stands_[istand]->name());
-    OsStand* s = dynamic_cast<OsStand*>(stands_[istand].get());
-    if (s->dgs_position_set_) {
-        LogMsg("Stand '{}' already has a DGS associated, skipping", s->name());
+    LogMsg("Associating DGS of type {} to stand '{}'", (int)ctx.dgs_type, stand->name());
+    if (stand->dgs_position_set_) {
+        LogMsg("Stand '{}' already has a DGS associated, skipping", stand->name());
         return;
     }
-    s->InstallDgs(ctx);
+    stand->InstallDgs(ctx);
 }
 
 bool OsAirport::auto_post_parkbrake() const {
@@ -279,7 +277,7 @@ static int DgsSam1IcaoAcc([[maybe_unused]] XPLMDataRef ref, int *values, int ofs
 // Dataref accessor for the dgs/ident/* datarefs
 // Check whether the DGS with the given local coordinates and heading in the current ref frame has already been
 // identified, if not add it to the pending list to be processed in flight loop context for instancing etc. We need to
-// defer this processing because we are not allowed to call XPLMInstance() in the draw loop context.
+// defer this processing because we are not allowed to call XPLMInstance() in draw loop context.
 float OsAirport::DgsIdentAcc(void* ref) {
     kDgsVariant dgs_var = (kDgsVariant)(uint64_t)ref;
 
@@ -431,7 +429,7 @@ void OsAirport::Init() {
                                  NULL, NULL, NULL, NULL, NULL, NULL, (void*)(uint64_t)i, NULL);
     }
 
-    // SAM1 related datarefs
+    // legacy SAM1 related datarefs
     XPLMRegisterDataAccessor("sam/vdgs/status", xplmType_Float, 0, NULL, NULL, DgsSam1Acc, NULL, NULL, NULL, NULL, NULL,
                              NULL, NULL, NULL, NULL, (void*)(uint64_t)SAM1_DR_STATUS, NULL);
 

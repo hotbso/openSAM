@@ -84,7 +84,7 @@ class OsAirport : public dgs::Airport {
 
     // Process a newly identified DGS, e.g. by instancing it and associating it with a stand.
     void ProcessPendingDgs(OsDgsCtx& ctx);
-    int FindStandForObj(const OsDgsCtx& ctx);  // returns index in stands_ or -1 if not found
+    OsStand* FindStandForObj(const OsDgsCtx& ctx);  // returns pointer to stand or nullptr if not found
 
    public:
     static std::unique_ptr<OsAirport> LoadAirport(const dgs::AptAirport* arpt);
