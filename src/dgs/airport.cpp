@@ -640,8 +640,7 @@ float Airport::StateMachine() {
                 bool auto_post_bp = auto_post_parkbrake();
                 LogMsg("beacon off, parked_pax_no_: {}, auto_post_parkbrake: {}", parked_pax_no_, auto_post_bp);
                 if (auto_post_bp) {
-                    if (as.has_jw())
-                        ConnectJetway();
+                    ConnectJetway();
 
                     if (plane->SetChocks() && as.dgs_->HasEqStatus()) {
                         LogMsg("parked_pax_no_: {}, setting chocks", parked_pax_no_);

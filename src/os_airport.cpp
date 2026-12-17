@@ -98,10 +98,6 @@ void OsStand::InstallDgs(const OsDgsCtx& ctx) {
     }
 }
 
-bool OsStand::has_jw() const {
-    return true;  // if there is none nothing bad will happen
-}
-
 //--------------------- OsAirport --------------------------------------------------------------
 OsAirport::OsAirport(const dgs::AptAirport& apt_airport)
     : dgs::Airport(apt_airport) {
@@ -229,7 +225,7 @@ void OsAirport::ProcessPendingDgs(OsDgsCtx& ctx) {
     stand->InstallDgs(ctx);
 }
 
-bool OsAirport::auto_post_parkbrake() const {
+bool OsAirport::auto_post_parkbrake() const noexcept{
      return true; //operation_mode == MODE_AUTO && !dgs::plane->dont_connect_jetway;
 }
 

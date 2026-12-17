@@ -62,17 +62,18 @@ class AdgsStand : public dgs::Stand {
     void CalcDgsPosition();
 
    public:
-    AdgsStand(AdgsStand&&) = default;
-    AdgsStand& operator=(AdgsStand&&) = delete;
-
     AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation, int dgs_type, float dgs_dist,
               float dgs_height, float dgs_left_right, bool pole);
+    AdgsStand(const AdgsStand&) = delete;
+    AdgsStand& operator=(const AdgsStand&) = delete;
+    AdgsStand(AdgsStand&&) noexcept = delete;
+    AdgsStand& operator=(AdgsStand&&) = delete;
+
     ~AdgsStand();
 
     void SetDgsType(int dgs_type, bool pole = true);
     void CycleDgsType();
     void DgsMoveCloser();  // with wrap around
-    bool has_jw() const override;
 };
 
 // for the interaction with the UI and Editor
@@ -99,9 +100,13 @@ class AdgsAirport : public dgs::Airport {
     void FlushUserCfg();
 
    public:
-    AdgsAirport() = delete;
     // default_dgs_type: kAutomatic or kMarshaller, used for stands without explicit config
     AdgsAirport(const dgs::AptAirport&, int default_dgs_type = kAutomatic);
+    AdgsAirport(const AdgsAirport&) = delete;
+    AdgsAirport& operator=(const AdgsAirport&) = delete;
+    AdgsAirport(AdgsAirport&&) noexcept = delete;
+    AdgsAirport& operator=(AdgsAirport&&) = delete;
+
     ~AdgsAirport();
 
     // editor support
@@ -121,7 +126,7 @@ class AdgsAirport : public dgs::Airport {
     void CycleDgsType(); // cycle between Marshaller and default VDGS during arrival
 
     // auto set chocks and connect jetway when parking ?
-    bool auto_post_parkbrake() const override;
+    bool auto_post_parkbrake() const noexcept override;
     void ConnectJetway() override;
 };
 

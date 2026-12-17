@@ -88,10 +88,6 @@ AdgsStand::~AdgsStand() {
     // LogMsg("AdgsStand '{}' destructed", name());
 }
 
-bool AdgsStand::has_jw() const {
-    return as_.has_xp12_jw;
-}
-
 void AdgsStand::SetDgsType(int dgs_type, bool pole) {
     LogMsg("AdgsStand::SetDgsType: AdgsStand '{}', type: {}, new_type: {}, pole: {}", name(), dgs_type_, dgs_type, pole);
 
@@ -466,7 +462,7 @@ AdgsStandParams AdgsAirport::GetStandParams(int idx) const {
     p.dgs_height = s.dgs_height_;
     p.dgs_left_right = s.dgs_left_right_;
     p.pole = s.dgs_pole_;
-    p.has_xp12_jw = s.has_jw();
+    p.has_xp12_jw = s.has_xp12_jw();
     p.size_code_letter = s.size_code_letter();
     return p;
 }
@@ -532,7 +528,7 @@ void AdgsAirport::CycleDgsType() {
     }
 }
 
-bool AdgsAirport::auto_post_parkbrake() const {
+bool AdgsAirport::auto_post_parkbrake() const noexcept {
     return operation_mode == kAuto && !dgs::plane->dont_connect_jetway_;
 }
 

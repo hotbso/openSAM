@@ -66,9 +66,8 @@ class Stand {
     virtual ~Stand() = 0;
 
     bool isVdgs() const;
-    virtual bool has_jw() const = 0;
-    bool has_xp12_jw() const { return as_.has_xp12_jw; }
-    char size_code_letter() const { return as_.size_code_letter; }
+    bool has_xp12_jw() const noexcept { return as_.has_xp12_jw; }
+    char size_code_letter() const noexcept { return as_.size_code_letter; }
 
     void SetIdle();
 
@@ -79,10 +78,10 @@ class Stand {
     void Local2Stand(double x, double z, float& x_stand_local, float& z_stand_local);
 
     // accessors
-    const std::string& name() const { return as_.name; };
-    float hdgt() const { return as_.hdgt; }
-    double lat() const { return as_.lat; }
-    double lon() const { return as_.lon; }
+    const std::string& name() const noexcept { return as_.name; };
+    float hdgt() const noexcept { return as_.hdgt; }
+    double lat() const noexcept { return as_.lat; }
+    double lon() const noexcept { return as_.lon; }
 };
 
 class Airport {
@@ -155,7 +154,7 @@ class Airport {
     // accessors and queries
 
     // auto set chocks and connect jetway when parking ?
-    virtual bool auto_post_parkbrake() const = 0;
+    virtual bool auto_post_parkbrake() const noexcept = 0;
 
     const std::string& name() const { return name_; }
     State state() const { return state_; }

@@ -65,7 +65,6 @@ class OsStand : public dgs::Stand {
     OsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation);
     ~OsStand();
 
-    bool has_jw() const override;  // whether the stand has a jetway, used for auto connect logic
     void InstallDgs(const OsDgsCtx& ctx);
 };
 
@@ -106,7 +105,7 @@ class OsAirport : public dgs::Airport {
     const OsStand* FindStandForJw(double jw_x, double jw_z);
 
     // auto set chocks and connect jetway when parking ?
-    bool auto_post_parkbrake() const override;
+    bool auto_post_parkbrake() const noexcept override;
     void ConnectJetway() override;
 };
 
