@@ -375,7 +375,7 @@ float OsAirport::DgsSam1Acc(void* ref) {
             PositionCacheKey key{obj_x, obj_z};
             os_arpt->dgs_cache_[key] = true;
             os_arpt->pending_dgs_.push_back(ctx);
-            // see you created in the near future, until then, let's be inactive
+            // will be created in the near future, until then, let's be inactive
             // FALLTHROUGH
         }
     }
@@ -395,8 +395,6 @@ inactive:
 }
 
 float OsAirport::StateMachine() {
-    float delay = 1.0f;
-
     // process pending DGS identified in draw loop context
     if (pending_dgs_.size() > 0) {
         LogMsg("Processing {} pending DGS", pending_dgs_.size());
@@ -407,15 +405,7 @@ float OsAirport::StateMachine() {
         pending_dgs_.clear();
     }
 
-    try {
-        delay = std::min(delay, dgs::Airport::StateMachine());
-    } catch (const std::exception& e) {
-        LogMsg("Exception in Airport::StateMachine: {}", e.what());
-        error_disabled = true;
-        return 0.0f;
-    }
-
-    return delay;
+    return std::min(1.0f, dgs::Airport::StateMachine());
 }
 
 //------------------------------------------------------------------------------------
