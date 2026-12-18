@@ -26,6 +26,7 @@
 #include <vector>
 #include <unordered_map>
 #include <fstream>
+#include <format>
 #include <filesystem>
 #include <system_error>
 
@@ -115,8 +116,9 @@ bool log_debug;
 constexpr float kMultiPlayerHeightLimit = 1000.0f;
 
 std::string xp_dir;
-std::string sys_cfg_dir;    // <base_dir>/cfg
-std::string user_cfg_dir;   // <xp_dir>/Output/openSAM
+std::string base_dir;      // base directory of openSAM plugin
+std::string sys_cfg_dir;   // <base_dir>/cfg
+std::string user_cfg_dir;  // <xp_dir>/Output/openSAM
 std::string tmp_dir;
 
 static XPLMMenuID os_menu;
@@ -142,7 +144,6 @@ unsigned int ref_gen{1};
 Preferences prefs;
 
 float now;             // current timestamp
-std::string base_dir;  // base directory of openSAM
 
 static std::unique_ptr<MpAdapter> mp_adapter;
 
@@ -287,10 +288,7 @@ static int CmdToggleMpCb([[maybe_unused]] XPLMCommandRef cmdr, XPLMCommandPhase 
     }
 
     if (mp_adapter) {
-        std::string menu_txt{toggle_mp_support_txt};
-        menu_txt += " (";
-        menu_txt += mp_adapter->personality();
-        menu_txt += ")";
+        std::string menu_txt = std::format("{} ({})", toggle_mp_support_txt, mp_adapter->personality());
         XPLMSetMenuItemName(os_menu, toggle_mp_item, menu_txt.c_str(), 0);
     } else
         XPLMSetMenuItemName(os_menu, toggle_mp_item, toggle_mp_support_txt, 0);
