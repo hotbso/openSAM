@@ -793,6 +793,15 @@ bool EqPage::Update() {
                 DisplayDiffToTOBT(dd_, zulu_h, zulu_m, Ofp::ofp.est_out_str);
             }
             dd_->SetScale(1.0f);  // reset the scale
+        } else {
+            // stand + clock
+            dd_->SetPosDelta(0.0f, -0.02f);  // move down a bit
+            if (!sdx_->display_name_.empty())
+                dd_->TextLine(kTextColor, *dd_font, sdx_->display_name_, true);
+
+            zulu_m_ = zulu_m;
+            int zulu_h = XPLMGetDatai(zulu_time_hours_dr);
+            dd_->TextLine(kTextColor, *dd_font, std::format("{:02d}:{:02d}", zulu_h, zulu_m), true);
         }
 
         float x = 0.22f;
