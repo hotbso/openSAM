@@ -309,20 +309,22 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
 void AptAirport::LoadingFinished() {
     LogMsg("Loaded {} airports, building quadtree ...", apt_airports_.size());
     TimeCodeBlock tcb("airport quadtree");
-    for (const auto& [n, a] : apt_airports_) {
-        if (!a->ignore_)
-            apt_quadtree_.Insert(a);
+    for (auto it = apt_airports_.begin(); it != apt_airports_.end();) {
+        if (!it->second->ignore_) {
+            apt_quadtree_.Insert(it->second);
+            ++it;
+        } else {
+            delete it->second;
+            it = apt_airports_.erase(it);
+        }
     }
 }
 
 const AptAirport* AptAirport::LookupAirport(const std::string& airport_id) {
     const AptAirport* arpt = nullptr;
     auto it = apt_airports_.find(airport_id);
-    if (it != apt_airports_.end()) {
+    if (it != apt_airports_.end())
         arpt = it->second;
-        if (arpt->ignore_)
-            arpt = nullptr;
-    }
 
     if (arpt == nullptr)
         LogMsg("sorry, '{}' is not known airport", airport_id);
@@ -335,8 +337,7 @@ const AptAirport *AptAirport::LocateAirport(const fem::LLPos& pos) {
     std::array<dgs::AptAirport*, kMaxAirportsPerNode> found_airports;
     int depth;
 
-    int n_found =
-        apt_quadtree_.Find(pos.lon, pos.lat, found_airports, [](const AptAirport* a) { return !a->ignore_; }, &depth);
+    int n_found = apt_quadtree_.Find(pos.lon, pos.lat, found_airports, nullptr, &depth);
     if (n_found == 0) {
         LogMsg("sorry, {:0.8f},{:0.8f} is not on an AptAirport", pos.lat, pos.lon);
         return nullptr;
