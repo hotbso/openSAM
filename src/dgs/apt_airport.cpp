@@ -94,8 +94,8 @@ void AptAirport::ComputeBBox() {
 }
 
 // go through apt.dat and collect stands and xp12 jetways
-bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_autodgs,
-                                    std::vector<AptJetway>& jetways, int& total_stands, Scenery* sc) {
+bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_autodgs, std::vector<AptJetway>& jetways,
+                             int& total_stands, Scenery* sc) {
     if (apt_airports_.empty()) {
         apt_airports_.reserve(8000);  // avoid too many reallocations
     }
@@ -118,7 +118,7 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
         if (arpt == nullptr)
             return;
 
-        // LogMsg("Save ---> '{}', {}, {}", arpt->icao_, arpt->has_twr_, arpt->stands_.size());
+        // LogMsgDebug("Save ---> '{}', has_twr: {}, stands: {}", arpt->icao_, arpt->has_twr_, arpt->stands_.size());
         if ((!filter_autodgs || arpt->has_twr_) && arpt->stands_.size() > 0) {
             // final processing of stands_ vector
             arpt->stands_.shrink_to_fit();
@@ -135,6 +135,7 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
                         if (rel_a >= 5.0f) {
                             s.has_xp12_jw = true;
                             jw.stand_name = s.name;
+                            jw.arpt_icao = arpt->icao_;
                             break;
                         }
                     }
@@ -148,8 +149,15 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
             jw_start_idx = jetways.size();  // update for next airport
             arpt->ComputeBBox();            // compute bounding box for this airport
         } else {
-            delete (arpt);
             jetways.resize(jw_start_idx);  // rollback
+            if (sc) {
+                // a specific scenery always shadows the same global airport so we mark it as ignored
+                arpt->stands_.clear();
+                arpt->rwys_.clear();
+                arpt->ignore_ = true;
+                apt_airports_[arpt->icao_] = arpt;
+            } else
+                delete (arpt);          // from global airport list
         }
 
         arpt = nullptr;

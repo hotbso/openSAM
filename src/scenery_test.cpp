@@ -42,6 +42,7 @@
 namespace fem = flat_earth_math;
 
 const char *log_msg_prefix = "scenery_test: ";
+bool log_debug{true};
 
 std::string xp_dir{"E:/X-Plane-12-test/"};
 std::vector<SamDrf> SamDrf::sam_drfs;
@@ -53,7 +54,6 @@ std::vector<OsJwModel*> os_jw_model_list;
 void XP12Jetway::Animate() {};
 
 void scenery_test() {
-
     std::cout << "scenery_test starting\n";
 
     try {
@@ -156,33 +156,22 @@ void scenery_test() {
 
     auto FilterNotUndefined = [](const Jetway* jw) { return !jw->is_undefined_; };
 
-    {
-        printf("\n\nSearching in +-50m box around EDDM stand 251A (11.797650, 48.354206)\n");
+    auto search_around = [&](std::string_view location, float lat, float lon) {
+        std::println("\n\nSearching in +-50m box around {}, ({}, {})\n", location, lat, lon);
         std::vector<Jetway*> found_items;
-        quadtree::Box<double> search_box(11.797650, 48.354206, 50);  // 50 m box around the stand
+        quadtree::Box<double> search_box(lon, lat, 50);  // 50 m box around the stand
         std::unordered_map<Jetway*, bool> found_map = jw_quadtree.FindInBox(search_box, FilterNotUndefined);
         if (found_map.empty())
             printf("\nNo jetways found by FindInBox\n");
         else {
             for (auto& [jw, _] : found_map)
-                printf("Found jetway by FindInBox: '%s' at %0.6f, %0.6f\n", jw->name_.c_str(), jw->latitude_,
-                       jw->longitude_);
+                std::println("Found jetway by FindInBox: {}", jw->repr());
         }
-    }
+    };
 
-    {
-        printf("\n\nSearching in +-50m box around EKCH stand A14 (12.641780, 55.627086)\n");
-        std::vector<Jetway*> found_items;
-        quadtree::Box<double> search_box(12.641780, 55.627086, 50);  // 50 m box around the stand
-        std::unordered_map<Jetway*, bool> found_map = jw_quadtree.FindInBox(search_box, FilterNotUndefined);
-        if (found_map.empty())
-            printf("\nNo jetways found by FindInBox\n");
-        else {
-            for (auto& [jw, _] : found_map)
-                printf("Found jetway by FindInBox: '%s' at %0.6f, %0.6f\n", jw->name_.c_str(), jw->latitude_,
-                       jw->longitude_);
-        }
-    }
+    search_around("EDDM stand 251A", 48.354206, 11.797650);
+    search_around("EKCH stand A14", 55.627086, 12.641780);
+    search_around("JFK stand A14", 40.6411414, -73.7927240);
 }
 
 int

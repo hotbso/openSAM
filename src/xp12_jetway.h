@@ -47,7 +47,7 @@ class XP12Jetway : public Jetway {
                    int length_code, float initial_extent, float initial_rot2);
     virtual ~XP12Jetway();    // jetways live forever
 
-    std::string repr() const override { return arpt_icao_ + ": " + name_; }
+    std::string repr() const override { return "XP12: " + arpt_icao_ + ": " + name_; }
 
     void CreateInstance();
     void RemoveInstance();

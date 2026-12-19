@@ -765,7 +765,7 @@ void Scenery::CollectSceneries(const SceneryPacks& scp, bool manage_xp12_jetways
                 // LogMsg("{}: ll=({:f},{:f}), psi={:f}, style={}, length_code={}, length={:f}, rot2={:f}",
                 //     arpt_name, lat, lon, psi, (int)style, (int)length_code, length, rot2);
 
-                XP12Jetway* xp12_jw = new XP12Jetway("global", xpjw.stand_name, xpjw.pos.lat, xpjw.pos.lon, xpjw.hdgt,
+                XP12Jetway* xp12_jw = new XP12Jetway(xpjw.arpt_icao, xpjw.stand_name, xpjw.pos.lat, xpjw.pos.lon, xpjw.hdgt,
                                                      xpjw.style, xpjw.length_code, xpjw.length, rot2);
                 xp12_jw->ComputeBbox();
                 jw_list.push_back(xp12_jw);

@@ -64,6 +64,7 @@ struct AptJetway {
     bool override_1501{false};  // object override with 1501 record detected
 
     // derived values
+    std::string_view arpt_icao;
     std::string_view stand_name;
     flat_earth_math::LLPos cabin;  // = pos + length * dir(hdgt)
 };
