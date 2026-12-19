@@ -21,10 +21,10 @@
 
 #include <cstddef>
 #include <cstdlib>
-#include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <cassert>
+#include <print>
 
 #include "scenery.h"
 #include "jetway.h"
@@ -68,61 +68,63 @@ void scenery_test() {
 
     dgs::AptAirport::LoadingFinished();
 
-    printf("\n%d sceneries collected\n", (int)Scenery::sceneries_.size());
+    std::println("\n{} sceneries collected", Scenery::sceneries_.size());
 
-    printf("%d datarefs collected\n", (int)SamDrf::sam_drfs.size());
+    std::println("{} datarefs collected", SamDrf::sam_drfs.size());
 
     for (int i = 0; i < (int)SamDrf::sam_drfs.size(); i++) {
         SamDrf& drf = SamDrf::sam_drfs[i];
-        printf("%d: '%s', auto_play: %d, randomize_phase: %d, augment_wind_speed: %d\n",
-               i, drf.name.c_str(), drf.autoplay, drf.randomize_phase, drf.augment_wind_speed);
+        std::println("{}: '{}', auto_play: {}, randomize_phase: {}, augment_wind_speed: {}",
+                     i, drf.name, drf.autoplay, drf.randomize_phase, drf.augment_wind_speed);
 
         for (int j = 0; j < drf.n_tv; j++)
-            printf("   t: %6.2f, v: %6.2f\n", drf.t[j], drf.v[j]);
+            std::println("   t: {:6.2f}, v: {:6.2f}", drf.t[j], drf.v[j]);
 
-        puts("");
+        std::println();
     }
 
     for (const auto sc : Scenery::sceneries_) {
-        printf("\nScenery '%s', is_opensam: %d, %d objects, %d animations, %d jetways\n", sc->name_.c_str(), sc->is_opensam(), (int)sc->sam_objs_.size(),
-               (int)sc->sam_anims_.size(), sc->jw_idx_end_ - sc->jw_idx_start_);
-        printf("  directory: '%s'\n", sc->dir_pathname_.c_str());
+        std::println("\nScenery '{}', is_opensam: {}, {} objects, {} animations, {} jetways",
+                     sc->name_, sc->is_opensam(), sc->sam_objs_.size(), sc->sam_anims_.size(),
+                     sc->jw_idx_end_ - sc->jw_idx_start_);
+        std::println("  directory: '{}'", sc->dir_pathname_);
 
-        puts("\nObjects");
+        std::println("\nObjects");
         for (auto& obj : sc->sam_objs_)
-            printf("'%s' %5.6f %5.6f %5.6f %5.6f\n", obj.id.c_str(), obj.latitude, obj.longitude,
-                   obj.elevation, obj.heading);
+            std::println("'{}' {:5.6f} {:5.6f} {:5.6f} {:5.6f}", obj.id, obj.latitude,
+                         obj.longitude, obj.elevation, obj.heading);
 
-        puts("\nAnimations");
+        std::println("\nAnimations");
         for (auto& anim : sc->sam_anims_)
-            printf("'%s' '%s', obj: '%s', drf: '%s'\n", anim.label.c_str(), anim.title.c_str(),
-                   sc->sam_objs_[anim.obj_idx].id.c_str(), SamDrf::sam_drfs[anim.drf_idx].name.c_str());
+            std::println("'{}' '{}', obj: '{}', drf: '{}'", anim.label, anim.title,
+                         sc->sam_objs_[anim.obj_idx].id, SamDrf::sam_drfs[anim.drf_idx].name);
 
-        puts("\nJetway models");
+        std::println("\nJetway models");
         for (const auto& [id, ljw] : sc->jw_models_) {
-            std::string id_prn = "'" + id + "'";
-            printf("%-30s, height: %0.2f, cabin_pos: %0.2f, cabin_length: %0.2f, wheel_diameter: %0.2f, wheel_distance: %0.2f, min_rot2: %0.2f, max_rot2: %0.2f, min_rot3: %0.2f, max_rot3: %0.2f, min_extent: %0.2f, max_extent: %0.2f, stair_pos: %0.2f, stair_length: %0.2f\n",
-                   id_prn.c_str(), ljw->height, ljw->cabin_pos, ljw->cabin_length, ljw->wheel_diameter, ljw->wheel_distance,
-                   ljw->min_rot2, ljw->max_rot2, ljw->min_rot3, ljw->max_rot3,
-                   ljw->min_extent, ljw->max_extent,
-                   ljw->stair_pos, ljw->stair_length);
+            std::println("'{:<28}', height: {:.2f}, cabin_pos: {:.2f}, cabin_length: {:.2f}, wheel_diameter: {:.2f}, wheel_distance: {:.2f}, min_rot2: {:.2f}, max_rot2: {:.2f}, min_rot3: {:.2f}, max_rot3: {:.2f}, min_extent: {:.2f}, max_extent: {:.2f}, stair_pos: {:.2f}, stair_length: {:.2f}",
+                         id, ljw->height, ljw->cabin_pos, ljw->cabin_length, ljw->wheel_diameter,
+                         ljw->wheel_distance, ljw->min_rot2, ljw->max_rot2, ljw->min_rot3,
+                         ljw->max_rot3, ljw->min_extent, ljw->max_extent, ljw->stair_pos,
+                         ljw->stair_length);
             }
-        puts("\nJetways");
+        std::println("\nJetways");
         for (auto i = sc->jw_idx_start_; i < sc->jw_idx_end_; i++) {
             const OsJetway* jw = static_cast<const OsJetway*>(jw_list[i]);
             assert(jw->class_code() == Jetway::kOsJw);
-            printf("%s id: '%s' ll:(%5.6f,%5.6f) door: %d\n", jw->name_.c_str(), jw->model_id_.c_str(), jw->latitude_, jw->longitude_, jw->door_);
+            std::println("{} id: '{}' ll:({:5.6f},{:5.6f}) door: {}", jw->name_, jw->model_id_,
+                         jw->latitude_, jw->longitude_, jw->door_);
         }
-        puts("\n");
+        std::println("\n");
     }
 
-    puts("Library jetways");
+    std::println("Library jetways");
     for (unsigned int i = 1; i < os_jw_model_list.size(); i++) {
         const OsJwModel *ljw = os_jw_model_list[i];
-        printf("'%s'; '%s', height: %0.2f, cabin_pos: %0.2f\n", ljw->model_id.c_str(), ljw->name.c_str(), ljw->height, ljw->cabin_pos);
+        std::println("'{}'; '{}', height: {:.2f}, cabin_pos: {:.2f}",
+                     ljw->model_id, ljw->name, ljw->height, ljw->cabin_pos);
     }
 
-    printf("\napt.dat collected: %d\n\n", dgs::AptAirport::NumAirports());
+    std::println("\napt.dat collected: {}\n", dgs::AptAirport::NumAirports());
 
     const auto eddf = dgs::AptAirport::LookupAirport("EDDF");
     if (eddf) {
@@ -142,15 +144,16 @@ void scenery_test() {
         max_lon = std::max(max_lon, a->bbox_max_.lon);
     }
 
-    printf("\nGlobal Bounding box: %0.3f,%0.3f -> %0.3f,%0.3f\n", min_lat, min_lon, max_lat, max_lon);
+    std::println("\nGlobal Bounding box: {:.3f},{:.3f} -> {:.3f},{:.3f}",
+                 min_lat, min_lon, max_lat, max_lon);
 
     // dgs::AptAirport::apt_quadtree_.Dump();
 
     const dgs::AptAirport* arpt = dgs::AptAirport::LocateAirport(fem::LLPos(50.032548, 8.514717));  // EDDF, slightly west inside bbox
     if (arpt)
-        printf("\nEDDF found by position lookup: %s\n", arpt->icao_.c_str());
+        std::println("\nEDDF found by position lookup: {}", arpt->icao_);
     else
-        printf("\nEDDF not found by position lookup\n");
+        std::println("\nEDDF not found by position lookup");
 
     // jw_quadtree.Dump();
 
@@ -162,7 +165,7 @@ void scenery_test() {
         quadtree::Box<double> search_box(lon, lat, 50);  // 50 m box around the stand
         std::unordered_map<Jetway*, bool> found_map = jw_quadtree.FindInBox(search_box, FilterNotUndefined);
         if (found_map.empty())
-            printf("\nNo jetways found by FindInBox\n");
+            std::println("\nNo jetways found by FindInBox");
         else {
             for (auto& [jw, _] : found_map)
                 std::println("Found jetway by FindInBox: {}", jw->repr());
