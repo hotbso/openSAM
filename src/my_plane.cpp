@@ -200,6 +200,55 @@ void MyPlane::AutoModeSet(bool auto_mode) {
     }
 }
 
+// return concat of names of nearest jetways each as c string if newer than jw_seqno
+void MyPlane::GetNearestJwNames(std::string& names, int& jw_seqno) const {
+    if (jw_seqno == nearest_jws_seqno_)
+        return;
+
+    names.clear();
+    for (const auto& njw : nearest_jws_) {
+        names.append(njw.name());
+        names.push_back('\0');
+    }
+
+    jw_seqno = nearest_jws_seqno_;
+}
+
+// map of doors to jetways, -1 if no jetway assigned
+void MyPlane::GetDoorJwMap(int* door_map) const {
+    int n_door = door_info_.size();
+    for (int i = 0; i < n_door; ++i)
+        door_map[i] = -1;
+
+    for (int i = 0; i < (int)active_jws_.size(); ++i) {
+        int njw_idx = active_jws_[i];
+        int i_door = nearest_jws_[njw_idx].door_;
+        if (i_door >= 0 && i_door < n_door)
+            door_map[i_door] = njw_idx;
+    }
+}
+
+// build active_jws_ according to map
+void MyPlane::InstallDoorJwMap(int* door_map) {
+    if (state_ != kSelectJws) {
+        LogMsg("InstallDoorJwMap called but state not kSelectJws: {}", state_str_[state_]);
+        return;
+    }
+
+    int n_door = door_info_.size();
+    active_jws_.clear();  // be paranoid
+    for (int i = 0; i < n_door; ++i) {
+        int njw_idx = door_map[i];
+        if (0 <= njw_idx && njw_idx < static_cast<int>(nearest_jws_.size())) {
+            auto& njw = nearest_jws_[njw_idx];
+            njw.selected_ = true;
+            njw.door_ = i;
+            active_jws_.push_back(njw_idx);
+            LogMsg("door {}: jw {} selected for docking", i, njw_idx);
+        }
+    }
+}
+
 void MyPlane::PlaneLoadedCb() {
     LogMsg("MyPlane::PlaneLoadedCb() called");
     dgs::Plane::PlaneLoadedCb();     // init parent class

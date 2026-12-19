@@ -274,6 +274,11 @@ You can close the canopy of a jetway using ``sam/jetway/canopy``.\
 Docking:   After reaching the door position this dataref changes from 0 to 1 within 5 seconds. \
 Undocking: Starts with setting the dataref back to 0 within 5 seconds, when below 0.5 the jetway starts driving away.
 
+# API
+openSAM provides some datarefs for remote control for jetway selection, e.g. with some EFB.
+
+See file ```api_datarefs.txt```.
+
 # Credits & Licenses
 [Jonathan Harris (aka Marginal)](https://github.com/Marginal) for creating Autogate\
 [cxn0026](https://forums.x-plane.org/profile/121130-cxn0026) for explaining how Marshallers and VDGS really use guidance signals\

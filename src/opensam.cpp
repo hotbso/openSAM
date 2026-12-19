@@ -36,6 +36,7 @@
 #include "XPLMMenus.h"
 
 #include "opensam.h"
+#include "api.h"
 #include "jetway.h"
 #include "os_jetway.h"
 #include "xp12_jetway.h"
@@ -753,6 +754,8 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
     // fail XPluginStart as the dll gets unloaded and X-Plane crashes.
     // So from here on we are doomed to succeed.
 
+    api::Initialize();
+
     XPLMRegisterDataAccessor("opensam/SAM_Library_installed", xplmType_Int, 0, SamLibInstalledAcc, NULL, NULL, NULL,
                              NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
@@ -765,7 +768,6 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
     dgs::plane = std::dynamic_pointer_cast<dgs::Plane>(my_plane);
 
     dgs::InitSam1Legacy();
-    create_api_drefs();
 
     try {
         my_plane->AutoModeSet(prefs.auto_jetway_select);

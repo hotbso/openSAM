@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "XPLMDataAccess.h"
 
 #include "dgs/plane.h"
@@ -69,9 +71,19 @@ class MyPlane : public OsPlane, public dgs::Plane {
 
     bool with_alert_sound() override { return true; }
 
-    // cmd support
+    // cmd and API support
     void AutoModeSet(bool auto_mode);
     bool auto_mode() const override { return auto_mode_; }
+
+    // return concat of names of nearest jetways each as c string if newer than jw_seqno
+    void GetNearestJwNames(std::string& names, int& jw_seqno) const;
+
+    // map of doors to jetways, -1 if no jetway assigned
+    void GetDoorJwMap(int* door_map) const;
+    void InstallDoorJwMap(int* door_map);
+
+    const std::vector<int>& active_jws() const { return active_jws_; }
+    int nearest_jw_count() const { return static_cast<int>(nearest_jws_.size()); }
 
     bool call_pre_post_dock_cmd() override { return true; }
 

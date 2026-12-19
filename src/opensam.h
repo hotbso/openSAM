@@ -76,7 +76,6 @@ extern XPLMProbeInfo_t probeinfo;
 extern XPLMProbeRef probe_ref;
 
 // functions
-extern void create_api_drefs();
 extern void CheckRefFrameShift();
 extern void LoadPrefs();
 extern void SavePrefs();

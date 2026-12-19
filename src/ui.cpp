@@ -480,18 +480,18 @@ void Ui::BuildInterface() {
         if (have_selection) {
             if (ImGui::Button("Dock")) {
                 // make selected jetways active for docking, and fire a docking request.
+                int jw_map[kMaxDoor];
                 my_plane->active_jws_.clear();
                 for (int i = 0; i < n_doors; i++) {
+                    jw_map[i] = -1;
                     for (int j = 0; j < n_jws; j++) {
                         if (jw_selected_[j][i]) {
-                            auto& njw = my_plane->nearest_jws_[j];
-                            njw.selected_ = true;
-                            njw.door_ = i;
-                            my_plane->active_jws_.push_back(j);
-                            LogMsg("JW {} door {} selected for docking", j + 1, i + 1);
+                            jw_map[i] = j;
+                            break;
                         }
                     }
                 }
+                my_plane->InstallDoorJwMap(jw_map);
                 my_plane->dock_requested_ = true;
             }
         }
