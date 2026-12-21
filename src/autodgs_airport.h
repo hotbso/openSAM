@@ -2,7 +2,7 @@
 //    openSAM: manage DGS and jetways for X Plane
 //
 //    Copyright (C) 2006-2013 Jonathan Harris
-//    Copyright (C) 2023, 2025 Holger Teutsch
+//    Copyright (C) 2023-2026 Holger Teutsch
 //
 //    This library is free software; you can redistribute it and/or
 //    modify it under the terms of the GNU Lesser General Public
@@ -22,22 +22,14 @@
 
 #pragma once
 
+#include <format>
 #include <memory>
+#include <string_view>
 #include <tuple>
 #include <string>
 #include <vector>
 
 #include "dgs/airport.h"
-
-// DGS types per stand, AutoDGS mode
-// preserve order as this is used in cfg files
-enum VDgsType {
-    kAutomatic = 0,       // automatic selection based on stand's has_xp12_jw
-    kMarshaller,
-    kDefaultVDGS,         // default VDGS type, can be overridden by user config
-    kVdgsSafedock_T2_24,
-    kVdgsSafedock_X
-};
 
 enum OperationMode { kAuto, kManual };
 extern const char * const opmode_str[];
@@ -47,10 +39,22 @@ class AdgsAirport;
 
 // dgs::Stand augmented for AutoDGS
 class AdgsStand : public dgs::Stand {
+   public:
+    // DGS type for a stand
+    enum DgsType {
+        kUndefined,
+        kDgsNone,
+        kDgsAutomatic,  // automatic selection based on stand's has_xp12_jw
+        kMarshaller,
+        kDefaultVDGS,  // default VDGS type, can be overridden by user config
+        kVdgsSafedock_T2_24,
+        kVdgsSafedock_X
+    };
+
    protected:
     friend class AdgsAirport;
 
-    int dgs_type_;
+    DgsType dgs_type_;
     float dgs_dist_;         // distance to dgs
     float dgs_height_;       // height of dgs (AGL) (only relevant for VDGS)
     float dgs_left_right_;   // left/right lateral offset of the DGS from the stand centerline, in m (positive = right)
@@ -62,7 +66,7 @@ class AdgsStand : public dgs::Stand {
     void CalcDgsPosition();
 
    public:
-    AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation, int dgs_type, float dgs_dist,
+    AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation, DgsType dgs_type, float dgs_dist,
               float dgs_height, float dgs_left_right, bool pole);
     AdgsStand(const AdgsStand&) = delete;
     AdgsStand& operator=(const AdgsStand&) = delete;
@@ -71,12 +75,30 @@ class AdgsStand : public dgs::Stand {
 
     ~AdgsStand();
 
-    void SetDgsType(int dgs_type, bool pole = true);
+    void SetDgsType(DgsType dgs_type, bool pole = true);
     void CycleDgsType();
     void DgsMoveCloser();  // with wrap around
 };
 
-// for the interaction with the UI and Editor
+template <>
+struct std::formatter<AdgsStand::DgsType> : std::formatter<std::string_view> {
+    auto format(AdgsStand::DgsType type, std::format_context& ctx) const {
+        std::string_view name;
+        switch (type) {
+            case AdgsStand::kUndefined: name = "Undefined"; break;
+            case AdgsStand::kDgsNone: name = "DgsNone"; break;
+            case AdgsStand::kDgsAutomatic: name = "Automatic"; break;
+            case AdgsStand::kMarshaller: name = "Marshaller"; break;
+            case AdgsStand::kDefaultVDGS: name = "DefaultVDGS"; break;
+            case AdgsStand::kVdgsSafedock_T2_24: name = "Safedock_T2_24"; break;
+            case AdgsStand::kVdgsSafedock_X: name = "Safedock_X"; break;
+            default: throw std::format_error("invalid AdgsStand::ADgsType");
+        }
+        return std::formatter<std::string_view>::format(name, ctx);
+    }
+};
+
+// for interaction with the UI and Editor
 struct AdgsStandParams {
     // these are read-only
     int idx;           // index of this slot in the airport's stands_ vector
@@ -85,7 +107,7 @@ struct AdgsStandParams {
     char size_code_letter;
 
     // these are settable by the user and are saved in the airport's .cfg file
-    int dgs_type;
+    AdgsStand::DgsType dgs_type;
     float dgs_dist;
     float dgs_height;
     float dgs_left_right{};  // left/right lateral offset of the DGS from the stand centerline, in m (positive = right)
@@ -94,14 +116,14 @@ struct AdgsStandParams {
 
 // dgs::Airport augmented for AutoDGS
 class AdgsAirport : public dgs::Airport {
-    bool user_cfg_changed_;
+    bool user_cfg_changed_{};
     bool editor_mode_{};
 
     void FlushUserCfg();
 
    public:
-    // default_dgs_type: kAutomatic or kMarshaller, used for stands without explicit config
-    AdgsAirport(const dgs::AptAirport&, int default_dgs_type = kAutomatic);
+    // default_dgs_type: AdgsStand::kDgsAutomatic or AdgsStand::kMarshaller, used for stands without explicit config
+    AdgsAirport(const dgs::AptAirport&, AdgsStand::DgsType default_dgs_type = AdgsStand::kDgsAutomatic);
     AdgsAirport(const AdgsAirport&) = delete;
     AdgsAirport& operator=(const AdgsAirport&) = delete;
     AdgsAirport(AdgsAirport&&) noexcept = delete;
@@ -117,12 +139,12 @@ class AdgsAirport : public dgs::Airport {
     void SetDgsDistance(int idx, float distance);
     void SetDgsHeight(int idx, float height);
     void SetDgsLeftRight(int idx, float left_right);
-    void SetDgsType(int idx, int dgs_type, bool pole);
+    void SetDgsType(int idx, AdgsStand::DgsType dgs_type, bool pole);
 
     // these act onto the selected or active stand and are for tactical use only,
     // e.g. by the ui or commands
     void DgsMoveCloser();
-    void SetDgsType(int dgs_type);
+    void SetDgsType(AdgsStand::DgsType dgs_type);
     void CycleDgsType(); // cycle between Marshaller and default VDGS during arrival
 
     // auto set chocks and connect jetway when parking ?
@@ -135,7 +157,7 @@ class AdgsAirport : public dgs::Airport {
 // Result of filtering an airport through autodgs_filter.cfg
 struct AdgsFilterResult {
     bool enabled{true};
-    int dgs_type;  // VDgsType, kAutomatic = "default"
+    AdgsStand::DgsType dgs_type;  // kDgsAutomatic = "default"
 
     AdgsFilterResult();
 };

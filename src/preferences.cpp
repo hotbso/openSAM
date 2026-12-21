@@ -36,6 +36,23 @@ static void ApplySeasonPreferences() {
     Seasons::nh = prefs.north_hemisphere;
 }
 
+static void SetDefaultVdgsType(int value) {
+    switch (value) {
+        case AdgsStand::kUndefined:
+        case AdgsStand::kDgsNone:
+        case AdgsStand::kDgsAutomatic:
+        case AdgsStand::kMarshaller:
+        case AdgsStand::kDefaultVDGS:
+        case AdgsStand::kVdgsSafedock_T2_24:
+        case AdgsStand::kVdgsSafedock_X:
+            prefs.default_vdgs_type = static_cast<AdgsStand::DgsType>(value);
+            break;
+        default:
+            LogMsg("Invalid default VDGS type {}; using Safedock-X", value);
+            prefs.default_vdgs_type = AdgsStand::kVdgsSafedock_X;
+    }
+}
+
 static bool TryLoadXmlPreferences(const std::string& path) {
     pugi::xml_document doc;
     pugi::xml_parse_result result = doc.load_file(path.c_str());
@@ -55,7 +72,7 @@ static bool TryLoadXmlPreferences(const std::string& path) {
     prefs.auto_jetway_select = root.attribute("auto_jetway_select").as_bool(prefs.auto_jetway_select);
     prefs.manage_xp12_jetways = root.attribute("manage_xp12_jetways").as_bool(prefs.manage_xp12_jetways);
     prefs.auto_enable_mp = root.attribute("auto_enable_mp").as_bool(prefs.auto_enable_mp);
-    prefs.default_vdgs_type = root.attribute("default_vdgs_type").as_int(prefs.default_vdgs_type);
+    SetDefaultVdgsType(root.attribute("default_vdgs_type").as_int(prefs.default_vdgs_type));
     prefs.auto_season = seasons.attribute("auto_season").as_int(prefs.auto_season);
     prefs.season = seasons.attribute("season").as_int(prefs.season);
     prefs.north_hemisphere = seasons.attribute("north_hemisphere").as_bool(prefs.north_hemisphere);
@@ -77,10 +94,14 @@ static bool TryLoadLegacyPreferences(const std::string& path) {
 
     int auto_jetway_select = prefs.auto_jetway_select;
     int manage_xp12_jetways = prefs.manage_xp12_jetways;
+    int default_vdgs_type = prefs.default_vdgs_type;
     int n = fscanf(f, "%i,%i,%i,%i,%i,%i,%i,%i,%i", &prefs.auto_season, &prefs.season, &auto_jetway_select,
-                   &prefs.default_vdgs_type, &prefs.ui_left, &prefs.ui_top, &prefs.ui_right, &prefs.ui_bottom,
+                   &default_vdgs_type, &prefs.ui_left, &prefs.ui_top, &prefs.ui_right, &prefs.ui_bottom,
                    &manage_xp12_jetways);
     fclose(f);
+
+    if (n >= 4)
+        SetDefaultVdgsType(default_vdgs_type);
 
     if (n != 9) {
         LogMsg("Legacy preferences '{}' are incomplete; using defaults", path);
@@ -123,7 +144,7 @@ void SavePrefs() {
     root.append_attribute("auto_jetway_select") = prefs.auto_jetway_select;
     root.append_attribute("manage_xp12_jetways") = prefs.manage_xp12_jetways;
     root.append_attribute("auto_enable_mp") = prefs.auto_enable_mp;
-    root.append_attribute("default_vdgs_type") = prefs.default_vdgs_type;
+    root.append_attribute("default_vdgs_type") = static_cast<int>(prefs.default_vdgs_type);
 
     pugi::xml_node seasons = root.append_child("seasons");
     seasons.append_attribute("auto_season") = prefs.auto_season;

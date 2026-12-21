@@ -62,7 +62,7 @@ std::unique_ptr<AdgsAirport> adgs_arpt;
 OperationMode operation_mode = kAuto;
 const char* const opmode_str[] = { "Automatic", "Manual" };
 
-AdgsStand::AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation, int dgs_type,
+AdgsStand::AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation, DgsType dgs_type,
                      float dgs_dist, float dgs_height, float dgs_left_right, bool pole)
     : dgs::Stand(as, arpt_icao, elevation) {
     marshaller_max_dist_ = kDgsMaxDist;
@@ -73,7 +73,7 @@ AdgsStand::AdgsStand(const dgs::AptStand& as, const std::string& arpt_icao, floa
     dgs_pole_ = pole;
     CalcDgsPosition();
 
-    dgs_type_ = -1;  // invalidate to ensure that SetDgsType's code does something
+    dgs_type_ = AdgsStand::kUndefined;  // invalidate to ensure that SetDgsType's code does something
     SetDgsType(dgs_type, pole);
     assert(dgs_);
 
@@ -88,10 +88,10 @@ AdgsStand::~AdgsStand() {
     // LogMsg("AdgsStand '{}' destructed", name());
 }
 
-void AdgsStand::SetDgsType(int dgs_type, bool pole) {
+void AdgsStand::SetDgsType(DgsType dgs_type, bool pole) {
     LogMsg("AdgsStand::SetDgsType: AdgsStand '{}', type: {}, new_type: {}, pole: {}", name(), dgs_type_, dgs_type, pole);
 
-    if (dgs_type == kAutomatic) {
+    if (dgs_type == kDgsAutomatic) {
         if (as_.has_xp12_jw) {
             dgs_type = kDefaultVDGS;
             pole = true;
@@ -111,7 +111,9 @@ void AdgsStand::SetDgsType(int dgs_type, bool pole) {
 
     dgs_ = nullptr;  // destroy old DGS instance
 
-    if (dgs_type_ == kMarshaller) {
+    if (dgs_type_ == kDgsNone)
+        dgs_ = dgs::CreateNoneDgs(name());
+    else if (dgs_type_ == kMarshaller) {
         // The Marshaller is tricky as it does not have a static model.
         // If the placement position is > 2.0m it automatically adds stairs below.
         dgs_height_ = dgs_pole_ ? kStairsHeight : 0.0f;
@@ -147,7 +149,7 @@ void AdgsStand::SetDgsType(int dgs_type, bool pole) {
 
 // tactical command to cycle between Marshaller and default VDGS during arrival
 void AdgsStand::CycleDgsType() {
-    int new_dgs_type = (dgs_type_ == kMarshaller ? kDefaultVDGS : kMarshaller);
+    DgsType new_dgs_type = (dgs_type_ == kMarshaller ? kDefaultVDGS : kMarshaller);
     SetDgsType(new_dgs_type, new_dgs_type == kDefaultVDGS);
 }
 
@@ -225,7 +227,7 @@ void AdgsStand::SetDistHeightLr(float dgs_dist, float dgs_height, float dgs_left
 //--------------------- AdgsAirport --------------------------------------------------------------
 
 struct DgsCfg {
-    int dgs_type;
+    AdgsStand::DgsType dgs_type;
     float dgs_dist;
     float dgs_height = 5.0f;  // height of dgs (AGL) (only relevant for VDGS)
     float dgs_left_right = 0.0f;  // left/right lateral offset of the DGS from the stand centerline, in m (positive = right)
@@ -236,25 +238,25 @@ using DgsCfgMap = std::unordered_map<std::string, DgsCfg>;  // stand_name -> cfg
 
 void LoadCfg(const std::string& pathname, DgsCfgMap& cfg);
 
-AdgsAirport::AdgsAirport(const dgs::AptAirport& apt_airport, int default_dgs_type) : dgs::Airport(apt_airport) {
+AdgsAirport::AdgsAirport(const dgs::AptAirport& apt_airport, AdgsStand::DgsType default_dgs_type) : dgs::Airport(apt_airport) {
+    float arpt_elevation = XPLMGetDatad(plane_elevation_dr);  // best guess
+    LogMsg("Airport '{}', elevation from plane: {:0.1f}", name_, arpt_elevation);
+
     DgsCfgMap cfg;
     LoadCfg(user_cfg_dir + name() + ".cfg", cfg);
     if (cfg.empty())
         LoadCfg(sys_cfg_dir + name() + ".cfg", cfg);
 
-    float arpt_elevation = XPLMGetDatad(plane_elevation_dr);  // best guess
-    LogMsg("Airport '{}', elevation from plane: {:0.1f}", name_, arpt_elevation);
-
     for (auto const& as : apt_airport.stands_) {
-        int dgs_type = default_dgs_type;
+        AdgsStand::DgsType dgs_type = default_dgs_type;
         float dgs_dist;
         bool pole;
         float dgs_height;
 
-        const bool vdgs = (default_dgs_type == kAutomatic) ? as.has_xp12_jw : false;
+        const bool vdgs = (default_dgs_type == AdgsStand::kDgsAutomatic) ? as.has_xp12_jw : false;
         if (vdgs) {
             dgs_dist = kVdgsDefaultDist;
-            dgs_height = (dgs_type == kVdgsSafedock_T2_24) ? kVdgsT2DefaultHeight : kVdgsXDefaultHeight;
+            dgs_height = (dgs_type == AdgsStand::kVdgsSafedock_T2_24) ? kVdgsT2DefaultHeight : kVdgsXDefaultHeight;
             pole = true;
         } else {
             dgs_dist = kMarshallerDefaultDist;
@@ -277,8 +279,6 @@ AdgsAirport::AdgsAirport(const dgs::AptAirport& apt_airport, int default_dgs_typ
 
         stands_.emplace_back(std::make_unique<AdgsStand>(as, name_, arpt_elevation, dgs_type, dgs_dist, dgs_height, dgs_left_right, pole));
     }
-
-    user_cfg_changed_ = false;
 
     if (dgs::ofp_destination == name_) {
         LogMsg("Now on the OFP destination '{}', looking for arrival stand {}", dgs::ofp_destination, dgs::ofp_arrival_stand);
@@ -344,7 +344,7 @@ void LoadCfg(const std::string& pathname, DgsCfgMap& cfg) {
                 }
 
                 DgsCfg c;
-                c.dgs_type = (type == 'M' ? kMarshaller : kDefaultVDGS);
+                c.dgs_type = (type == 'M' ? AdgsStand::kMarshaller : AdgsStand::kDefaultVDGS);
                 c.dgs_dist = dgs_dist;
                 if (type == 'M') {
                     c.dgs_height = 0.0f;  // default for Marshaller
@@ -374,14 +374,16 @@ void LoadCfg(const std::string& pathname, DgsCfgMap& cfg) {
 
                 DgsCfg c;
 
-                if (type == 'M')
-                    c.dgs_type = kMarshaller;
+                if (type == 'N')
+                    c.dgs_type = AdgsStand::kDgsNone;
+                else if (type == 'M')
+                    c.dgs_type = AdgsStand::kMarshaller;
                 else if (type == 'V')
-                    c.dgs_type = kDefaultVDGS;
+                    c.dgs_type = AdgsStand::kDefaultVDGS;
                 else if (type == '2')
-                    c.dgs_type = kVdgsSafedock_T2_24;
+                    c.dgs_type = AdgsStand::kVdgsSafedock_T2_24;
                 else if (type == 'X')
-                    c.dgs_type = kVdgsSafedock_X;
+                    c.dgs_type = AdgsStand::kVdgsSafedock_X;
                 else {
                     LogMsg("invalid line: '{}' {}", line, n);
                     continue;
@@ -420,13 +422,15 @@ void AdgsAirport::FlushUserCfg() {
         auto p = GetStandParams(i);
         char line[200];
         char type;
-        if (p.dgs_type == kMarshaller)
+        if (p.dgs_type == AdgsStand::kDgsNone)
+            type = 'N';
+        else if (p.dgs_type == AdgsStand::kMarshaller)
             type = 'M';
-        else if (p.dgs_type == kDefaultVDGS)
+        else if (p.dgs_type == AdgsStand::kDefaultVDGS)
             type = 'V';
-        else if (p.dgs_type == kVdgsSafedock_T2_24)
+        else if (p.dgs_type == AdgsStand::kVdgsSafedock_T2_24)
             type = '2';
-        else if (p.dgs_type == kVdgsSafedock_X)
+        else if (p.dgs_type == AdgsStand::kVdgsSafedock_X)
             type = 'X';
         else
             type = '?';
@@ -438,7 +442,7 @@ void AdgsAirport::FlushUserCfg() {
 
     f << "VERSION=2\n"
          "# type, dgs_dist, height, lr_ofset, has_pole, stand_name\n"
-         "# type = M: Marshaller, V: default VDGS, 2: Safedock-T2, X: Safedock-X\n"
+         "# type = N: None, M: Marshaller, V: default VDGS, 2: Safedock-T2, X: Safedock-X\n"
          "# dgs_dist = dist from parking pos in m\n"
          "# height = height of dgs (AGL) (only relevant for VDGS)\n"
          "# lr_ofset = left/right offset from centerline\n"
@@ -488,12 +492,12 @@ void AdgsAirport::SetDgsLeftRight(int idx, float left_right) {
     user_cfg_changed_ = true;
 }
 
-void AdgsAirport::SetDgsType(int idx, int dgs_type, bool pole) {
+void AdgsAirport::SetDgsType(int idx, AdgsStand::DgsType dgs_type, bool pole) {
     assert(0 <= idx && idx < (int)stands_.size());
     AdgsStand& s = *static_cast<AdgsStand*>(stands_[idx].get());
     s.SetDgsType(dgs_type, pole);
 
-    if (dgs_type == kMarshaller && editor_mode_)
+    if (dgs_type == AdgsStand::kMarshaller && editor_mode_)
         s.dgs_->SetMode(dgs::kArrival);
 
     user_cfg_changed_ = true;
@@ -506,9 +510,9 @@ void AdgsAirport::DgsMoveCloser() {
     }
 }
 
-void AdgsAirport::SetDgsType(int dgs_type) {
+void AdgsAirport::SetDgsType(AdgsStand::DgsType dgs_type) {
     if (active_stand_ >= 0) {
-        static_cast<AdgsStand*>(stands_[active_stand_].get())->SetDgsType(dgs_type, dgs_type != kMarshaller);
+        static_cast<AdgsStand*>(stands_[active_stand_].get())->SetDgsType(dgs_type, dgs_type != AdgsStand::kMarshaller);
         user_cfg_changed_ = true;
     }
 }
@@ -548,7 +552,7 @@ void AdgsAirport::SetEditorMode(bool on_off) {
         // Set Marshallers to Arrival mode to make them visible in the editor.
         for (int i = 0; i < (int)stands_.size(); i++) {
             auto s = static_cast<AdgsStand*>(stands_[i].get());
-            if (s->dgs_type_ == kMarshaller && s->dgs_)
+            if (s->dgs_type_ == AdgsStand::kMarshaller && s->dgs_)
                 s->dgs_->SetMode(dgs::kArrival);
         }
     } else
@@ -557,7 +561,7 @@ void AdgsAirport::SetEditorMode(bool on_off) {
 
 //--------------------- Filtering --------------------------------------------------------------
 
-AdgsFilterResult::AdgsFilterResult() : dgs_type(kAutomatic) {}
+AdgsFilterResult::AdgsFilterResult() : dgs_type(AdgsStand::kDgsAutomatic) {}
 
 namespace {
 
@@ -654,9 +658,9 @@ void ParseAdgsFilterConfig(const std::string& pathname) {
             std::string arg;
             iss >> arg;
             if (arg == "marshaller")
-                r.dgs_type = kMarshaller;
+                r.dgs_type = AdgsStand::kMarshaller;
             else if (arg == "default")
-                r.dgs_type = kAutomatic;
+                r.dgs_type = AdgsStand::kDgsAutomatic;
             else
                 LogMsg("{}:{}: invalid dgs argument '{}'", pathname, line_no, arg);
         } else

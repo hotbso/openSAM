@@ -85,6 +85,7 @@ extern bool Initialize(const std::string& res_dir);
 extern void Finalize();
 
 // Create dgs instances, succeeds or throws
+extern std::unique_ptr<DGS> CreateNoneDgs(const std::string& name);
 extern std::unique_ptr<DGS> CreateMarshaller(const std::string& name);
 extern std::unique_ptr<DGS> CreateSafedock_T2_24( const std::string& name,const std::string& arpt_icao,  bool display_only, bool pole);
 extern std::unique_ptr<DGS> CreateSafedock_X(const std::string& name, const std::string& arpt_icao, bool display_only, bool pole);

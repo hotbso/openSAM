@@ -27,6 +27,8 @@
 #include "XPLMUtilities.h"
 #include "XPLMScenery.h"
 
+#include "autodgs_airport.h"
+
 static constexpr float kF2M = 0.3048;                   // 1 ft [m]
 static constexpr float kLat2M = 111120;                 // 1° lat in m
 
@@ -52,7 +54,7 @@ struct Preferences {
     bool auto_jetway_select{};
     bool manage_xp12_jetways{};
     bool auto_enable_mp{};
-    int default_vdgs_type{};
+    AdgsStand::DgsType default_vdgs_type{};
     int ui_left{}, ui_top{}, ui_right{}, ui_bottom{};
 };
 

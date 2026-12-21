@@ -139,12 +139,12 @@ void Ui::BuildInterface() {
         ImGui::Separator();
         ImGui::TextUnformatted("Default VDGS for standard airports:");
 
-        int current_vdgs_type = prefs.default_vdgs_type;
-        if (ImGui::RadioButton("Safedock T2-24", prefs.default_vdgs_type == kVdgsSafedock_T2_24))
-            prefs.default_vdgs_type = kVdgsSafedock_T2_24;
+        AdgsStand::DgsType current_vdgs_type = prefs.default_vdgs_type;
+        if (ImGui::RadioButton("Safedock T2-24", prefs.default_vdgs_type == AdgsStand::kVdgsSafedock_T2_24))
+            prefs.default_vdgs_type = AdgsStand::kVdgsSafedock_T2_24;
 
-        if (ImGui::RadioButton("Safedock-X", prefs.default_vdgs_type == kVdgsSafedock_X))
-            prefs.default_vdgs_type = kVdgsSafedock_X;
+        if (ImGui::RadioButton("Safedock-X", prefs.default_vdgs_type == AdgsStand::kVdgsSafedock_X))
+            prefs.default_vdgs_type = AdgsStand::kVdgsSafedock_X;
 
         if (prefs.default_vdgs_type != current_vdgs_type)
             LogMsg("Default VDGS type changed to {}", prefs.default_vdgs_type);
@@ -267,8 +267,16 @@ void Ui::BuildInterface() {
         if (adgs_arpt) {
             for (int i = 0; i < dgs_arpt->nstands(); i++) {
                 auto sp = adgs_arpt->GetStandParams(i);
-                std::string label = std::format("{} {:15} {}", sp.dgs_type == kMarshaller ? 'M' : 'V',
-                                                sp.name, sp.size_code_letter);
+
+                char type;
+                if (sp.dgs_type == AdgsStand::kDgsNone)
+                    type = 'N';
+                else if (sp.dgs_type == AdgsStand::kMarshaller)
+                    type = 'M';
+                else
+                    type = 'V';
+
+                std::string label = std::format("{} {:15} {}", type, sp.name, sp.size_code_letter);
                 if (sp.has_xp12_jw)
                     label += " / Jetway";
 
@@ -335,28 +343,30 @@ void Ui::BuildInterface() {
     // show them as long as we have an active stand
     if (adgs_arpt && as >= 0) {
         auto sp = adgs_arpt->GetStandParams(as);
-        int idx = as + 1;                                            // +1 due to "<automatic>"
-        lb_stands_[idx][0] = (sp.dgs_type == kMarshaller ? 'M' : 'V');  // set current indicator
+        if (sp.dgs_type > AdgsStand::kDgsNone) {
+            int idx = as + 1;                                            // +1 due to "<automatic>"
+            lb_stands_[idx][0] = (sp.dgs_type == AdgsStand::kMarshaller ? 'M' : 'V');  // set current indicator
 
-        int new_dgs_type = sp.dgs_type;
+            AdgsStand::DgsType new_dgs_type = sp.dgs_type;
 
-        ImGui::Columns(2);  // 2 columns: one for the radio buttons, one for the "Move closer" button
-        if (ImGui::RadioButton("Marshaller", new_dgs_type == kMarshaller))
-            new_dgs_type = kMarshaller;
+            ImGui::Columns(2);  // 2 columns: one for the radio buttons, one for the "Move closer" button
+            if (ImGui::RadioButton("Marshaller", new_dgs_type == AdgsStand::kMarshaller))
+                new_dgs_type = AdgsStand::kMarshaller;
 
-        ImGui::NextColumn();  // column 2 for the button
-        if (ImGui::Button("Move closer"))
-            adgs_arpt->DgsMoveCloser();
+            ImGui::NextColumn();  // column 2 for the button
+            if (ImGui::Button("Move closer"))
+                adgs_arpt->DgsMoveCloser();
 
-        ImGui::NextColumn();  // column 1 for the radio button
-        if (ImGui::RadioButton("VDGS", new_dgs_type != kMarshaller))
-            new_dgs_type = kDefaultVDGS;
+            ImGui::NextColumn();  // column 1 for the radio button
+            if (ImGui::RadioButton("VDGS", new_dgs_type != AdgsStand::kMarshaller))
+                new_dgs_type = AdgsStand::kDefaultVDGS;
 
-        ImGui::Columns();
+            ImGui::Columns();
 
-        if (new_dgs_type != sp.dgs_type) {
-            LogMsg("New DGS type {} for active stand index {}", new_dgs_type, as);
-            adgs_arpt->SetDgsType(new_dgs_type);
+            if (new_dgs_type != sp.dgs_type) {
+                LogMsg("New DGS type {} for active stand index {}", new_dgs_type, as);
+                adgs_arpt->SetDgsType(new_dgs_type);
+            }
         }
     }
 

@@ -42,7 +42,6 @@
 static constexpr int kWinWidth = 400;
 static constexpr int kWinHeight = 650;
 static constexpr int kWinPad = 75;
-//static constexpr float kFontSize = 13.0f;
 
 std::unique_ptr<ImgWindow> editor;
 int editor_left = -1, editor_top, editor_right, editor_bottom;  // -1 = not loaded from prefs
@@ -181,7 +180,7 @@ void Editor::BuildInterface() {
     if (ImGui::Button("Select VDGS")) {
         selection_storage_.Clear();
         for (int i = 0; i < (int)lb_stands_.size(); i++) {
-            if (lb_stands_[i].dgs_type != kMarshaller)
+            if (lb_stands_[i].dgs_type != AdgsStand::kMarshaller)
                 selection_storage_.SetItemSelected((ImGuiID)i, true);
         }
         selection_changed = true;
@@ -213,32 +212,36 @@ void Editor::BuildInterface() {
     else
         ImGui::Text("Editing stand: %s", cur_params.name.c_str());
 
-    int dgs_type = cur_params.dgs_type;
+    AdgsStand::DgsType dgs_type = cur_params.dgs_type;
     bool pole = cur_params.pole;
     float dgs_dist = cur_params.dgs_dist;
     float dgs_height = cur_params.dgs_height;
     float dgs_left_right = cur_params.dgs_left_right;
 
-    if (ImGui::RadioButton("default VDGS", dgs_type == kDefaultVDGS))
-        dgs_type = kDefaultVDGS;
+    if (ImGui::RadioButton("None", dgs_type == AdgsStand::kDgsNone))
+        dgs_type = AdgsStand::kDgsNone;
 
     ImGui::SameLine();
-    if (ImGui::RadioButton("Marshaller", dgs_type == kMarshaller)) {
-        dgs_type = kMarshaller;
+    if (ImGui::RadioButton("Marshaller", dgs_type == AdgsStand::kMarshaller)) {
+        dgs_type = AdgsStand::kMarshaller;
         pole = false;   // no stairs by default for marshaller
     }
 
     ImGui::SameLine();
-    if (ImGui::RadioButton("Safedock-T2", dgs_type == kVdgsSafedock_T2_24))
-        dgs_type = kVdgsSafedock_T2_24;
+    if (ImGui::RadioButton("default VDGS", dgs_type == AdgsStand::kDefaultVDGS))
+        dgs_type = AdgsStand::kDefaultVDGS;
 
     ImGui::SameLine();
-    if (ImGui::RadioButton("Safedock-X", dgs_type == kVdgsSafedock_X))
-        dgs_type = kVdgsSafedock_X;
+    if (ImGui::RadioButton("Safedock-T2", dgs_type == AdgsStand::kVdgsSafedock_T2_24))
+        dgs_type = AdgsStand::kVdgsSafedock_T2_24;
 
-    if (dgs_type == kVdgsSafedock_T2_24 || dgs_type == kVdgsSafedock_X)
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Safedock-X", dgs_type == AdgsStand::kVdgsSafedock_X))
+        dgs_type = AdgsStand::kVdgsSafedock_X;
+
+    if (dgs_type == AdgsStand::kVdgsSafedock_T2_24 || dgs_type == AdgsStand::kVdgsSafedock_X)
         ImGui::Checkbox("Pole", &pole);
-    else if (dgs_type == kMarshaller)
+    else if (dgs_type == AdgsStand::kMarshaller)
         ImGui::Checkbox("Stairs", &pole);  // for marshaller, pole = stairs
 
     if (dgs_type != cur_params.dgs_type || pole != cur_params.pole)
@@ -248,32 +251,34 @@ void Editor::BuildInterface() {
             lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
         }
 
-    if (ImGui::SliderFloat("Distance", &dgs_dist, 8.0f, 50.0f, "%.1f m"))
-        for (int idx : selected_idx_) {
-            LogMsg("Changing DGS distance of stand index {} to {:.1f} m", idx, dgs_dist);
-            adgs_arpt->SetDgsDistance(idx, dgs_dist);
-            lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
-        }
-
-    if (cur_params.dgs_type != kMarshaller)
-        if (ImGui::SliderFloat("Height", &dgs_height, 1.0f, 10.0f, "%.1f m")) {
+    if (dgs_type != AdgsStand::kDgsNone) {
+        if (ImGui::SliderFloat("Distance", &dgs_dist, 8.0f, 50.0f, "%.1f m"))
             for (int idx : selected_idx_) {
-                LogMsg("Changing DGS height of stand index {} to {:.1f} m", idx, dgs_height);
-                adgs_arpt->SetDgsHeight(idx, dgs_height);
+                LogMsg("Changing DGS distance of stand index {} to {:.1f} m", idx, dgs_dist);
+                adgs_arpt->SetDgsDistance(idx, dgs_dist);
                 lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
             }
-        }
 
-    ImGui::SliderFloat("Left/Right", &dgs_left_right, -10.0f, 10.0f, "%.1f m");
+        if (cur_params.dgs_type != AdgsStand::kMarshaller)
+            if (ImGui::SliderFloat("Height", &dgs_height, 1.0f, 10.0f, "%.1f m")) {
+                for (int idx : selected_idx_) {
+                    LogMsg("Changing DGS height of stand index {} to {:.1f} m", idx, dgs_height);
+                    adgs_arpt->SetDgsHeight(idx, dgs_height);
+                    lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
+                }
+            }
 
-    ImGui::SameLine();
-    if (ImGui::Button("Center"))
-        dgs_left_right = 0.0f;
+        ImGui::SliderFloat("Left/Right", &dgs_left_right, -10.0f, 10.0f, "%.1f m");
 
-    if (dgs_left_right != cur_params.dgs_left_right)
-        for (int idx : selected_idx_) {
-            LogMsg("Changing DGS left/right of stand index {} to {:.1f} m", idx, dgs_left_right);
-            adgs_arpt->SetDgsLeftRight(idx, dgs_left_right);
-            lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
-        }
+        ImGui::SameLine();
+        if (ImGui::Button("Center"))
+            dgs_left_right = 0.0f;
+
+        if (dgs_left_right != cur_params.dgs_left_right)
+            for (int idx : selected_idx_) {
+                LogMsg("Changing DGS left/right of stand index {} to {:.1f} m", idx, dgs_left_right);
+                adgs_arpt->SetDgsLeftRight(idx, dgs_left_right);
+                lb_stands_[idx] = adgs_arpt->GetStandParams(idx);
+            }
+    }
 }

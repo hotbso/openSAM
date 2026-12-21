@@ -623,7 +623,7 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
     prefs.auto_jetway_select = true;
     prefs.manage_xp12_jetways = true;
     prefs.auto_enable_mp = false;
-    prefs.default_vdgs_type = kVdgsSafedock_X;
+    prefs.default_vdgs_type = AdgsStand::kVdgsSafedock_X;
     prefs.ui_left = -1; // means uninitialized
     LoadPrefs();
 
