@@ -702,8 +702,6 @@ PLUGIN_API int XPluginStart(char* out_name, char* out_sig, char* out_desc) {
         Scenery::CollectSceneries(scp, prefs.manage_xp12_jetways, max_sam_stands);
         LogMsg("{} sceneries with sam jetways found", Scenery::sceneries_.size());
 
-        dgs::AptAirport::LoadingFinished();
-
         Jetway::SoundInit();
         Jetway::Initialize();
         XP12Jetway::Initialize();

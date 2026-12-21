@@ -22,7 +22,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
-#include <iostream>
 #include <cassert>
 #include <print>
 
@@ -54,7 +53,7 @@ std::vector<OsJwModel*> os_jw_model_list;
 void XP12Jetway::Animate() {};
 
 void scenery_test() {
-    std::cout << "scenery_test starting\n";
+    std::println("scenery_test starting");
 
     try {
         SceneryPacks scp(xp_dir);
@@ -65,8 +64,6 @@ void scenery_test() {
         LogMsg("fatal error: '{}', bye!", ex.what());
         return;   // bye
     }
-
-    dgs::AptAirport::LoadingFinished();
 
     std::println("\n{} sceneries collected", Scenery::sceneries_.size());
 

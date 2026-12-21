@@ -704,15 +704,15 @@ void Scenery::CollectSceneries(const SceneryPacks& scp, bool manage_xp12_jetways
         // read stands from apt.dat
         int n_stands = 0;
 
-        bool ignore{false};
+        bool placeholder{false};
         if (!is_opensam) {
             // will be used with AutoDGS personality
             std::error_code ec;  // don't throw on error, just check existence
-            ignore = (std::filesystem::exists(sc_path + "no_autodgs", ec) ||
-                      std::filesystem::exists(sc_path + "no_autodgs.txt", ec));
+            placeholder = (std::filesystem::exists(sc_path + "no_autodgs", ec) ||
+                           std::filesystem::exists(sc_path + "no_autodgs.txt", ec));
         }
 
-        bool have_apt = dgs::AptAirport::ParseAptDat(sc_path + "Earth nav data/apt.dat", ignore,
+        bool have_apt = dgs::AptAirport::ParseAptDat(sc_path + "Earth nav data/apt.dat", placeholder,
                                                      /* filter_autodgs = */ !is_opensam, xp12_jetways, n_stands, sc);
         if (!have_apt) {
             delete sc;
@@ -721,7 +721,7 @@ void Scenery::CollectSceneries(const SceneryPacks& scp, bool manage_xp12_jetways
 
         // don't save empty sceneries
         if (n_stands == 0 && sc->sam_anims_.empty()) {
-            delete sc;
+            // we have airports with a potential backpointer to sc, don't delete sc
             continue;
         }
 
@@ -731,7 +731,7 @@ void Scenery::CollectSceneries(const SceneryPacks& scp, bool manage_xp12_jetways
         sc->sam_anims_.shrink_to_fit();
         sc->sam_objs_.shrink_to_fit();
         if (is_opensam)
-            sc->sam_xml_pathname_ = std::move(opensam_xml_pathname);
+            sc->opensam_xml_pathname_ = std::move(opensam_xml_pathname);
         sc->dir_pathname_ = sc_path;
         sceneries_.push_back(sc);
     }
@@ -752,25 +752,27 @@ void Scenery::CollectSceneries(const SceneryPacks& scp, bool manage_xp12_jetways
     int n_stands = 0;
     if (!dgs::AptAirport::ParseAptDat(xp_dir + "/Global Scenery/Global Airports/Earth nav data/apt.dat", false, true,
                                       xp12_jetways, n_stands, nullptr)) {
-        throw std::runtime_error("WARNING: global apt.dat could not be parsed, no DGS support!");
-    } else {
-        LogMsg("{} stands with DGS, {} xp12 jetways found in global apt.dat", n_stands, xp12_jetways.size());
-        if (manage_xp12_jetways)
-            for (auto& xpjw : xp12_jetways) {
-                if (xpjw.override_1501)
-                    continue;
-
-                float rot2 = fem::RA(xpjw.cabin_hdgt - xpjw.hdgt);
-
-                // LogMsg("{}: ll=({:f},{:f}), psi={:f}, style={}, length_code={}, length={:f}, rot2={:f}",
-                //     arpt_name, lat, lon, psi, (int)style, (int)length_code, length, rot2);
-
-                XP12Jetway* xp12_jw = new XP12Jetway(xpjw.arpt_icao, xpjw.stand_name, xpjw.pos.lat, xpjw.pos.lon, xpjw.hdgt,
-                                                     xpjw.style, xpjw.length_code, xpjw.length, rot2);
-                xp12_jw->ComputeBbox();
-                jw_list.push_back(xp12_jw);
-            }
+        throw std::runtime_error("FATAL: global apt.dat could not be parsed!");
     }
+
+    LogMsg("{} stands with DGS, {} xp12 jetways found in global apt.dat", n_stands, xp12_jetways.size());
+    if (manage_xp12_jetways)
+        for (auto& xpjw : xp12_jetways) {
+            if (xpjw.override_1501)
+                continue;
+
+            float rot2 = fem::RA(xpjw.cabin_hdgt - xpjw.hdgt);
+
+            // LogMsg("{}: ll=({:f},{:f}), psi={:f}, style={}, length_code={}, length={:f}, rot2={:f}",
+            //     arpt_name, lat, lon, psi, (int)style, (int)length_code, length, rot2);
+
+            XP12Jetway* xp12_jw = new XP12Jetway(xpjw.arpt_icao, xpjw.stand_name, xpjw.pos.lat, xpjw.pos.lon, xpjw.hdgt,
+                                                    xpjw.style, xpjw.length_code, xpjw.length, rot2);
+            xp12_jw->ComputeBbox();
+            jw_list.push_back(xp12_jw);
+        }
+
+    dgs::AptAirport::LoadingFinished();     // builds airport quadtree
 
     // load the quadtree with all jetways from all sceneries for fast lookup by position in the dref accessors
     for (auto jw : jw_list) {
@@ -788,13 +790,13 @@ bool Scenery::UpdateOpenSamXml(const std::vector<OsJetway*> jw_instances) {
     pugi::xml_document doc;
 
     // Load from disk:
-    pugi::xml_parse_result result = doc.load_file(sam_xml_pathname_.c_str(), pugi::parse_default | pugi::parse_comments);
+    pugi::xml_parse_result result = doc.load_file(opensam_xml_pathname_.c_str(), pugi::parse_default | pugi::parse_comments);
     if (!result)
         return false;
 
     pugi::xml_node sc_node = doc.child("scenery");
     if (sc_node.empty()) {
-        LogMsg("No <scenery> element found in '{}'", sam_xml_pathname_);
+        LogMsg("No <scenery> element found in '{}'", opensam_xml_pathname_);
         return false;
     }
 
@@ -849,8 +851,8 @@ bool Scenery::UpdateOpenSamXml(const std::vector<OsJetway*> jw_instances) {
             jetway.append_attribute("door") = jw->door_;
     }
 
-    if (!doc.save_file(sam_xml_pathname_.c_str(), "  ", pugi::format_default | pugi::format_indent_attributes)) {
-        LogMsg("Failed to save '{}'", sam_xml_pathname_);
+    if (!doc.save_file(opensam_xml_pathname_.c_str(), "  ", pugi::format_default | pugi::format_indent_attributes)) {
+        LogMsg("Failed to save '{}'", opensam_xml_pathname_);
         return false;
     }
 

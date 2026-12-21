@@ -28,7 +28,6 @@
 #include "dgs_impl.h"
 #include "apt_airport.h"
 #include "quadtree.inl"
-#include "time_code_block.h"
 #include "log_msg.h"
 
 namespace dgs {
@@ -62,7 +61,7 @@ void AptAirport::dump() const {
     }
 }
 
-void AptAirport::ComputeBBox() {
+void AptAirport::ComputeBBox() noexcept {
     static constexpr double kDlat = 150.0 / fem::kLat2m;  // 150 m grace distance
 
     bbox_max_ = {-1000.0, -1000.0};
@@ -94,7 +93,7 @@ void AptAirport::ComputeBBox() {
 }
 
 // go through apt.dat and collect stands and xp12 jetways
-bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_autodgs, std::vector<AptJetway>& jetways,
+bool AptAirport::ParseAptDat(const std::string& fn, bool placeholder, bool filter_autodgs, std::vector<AptJetway>& jetways,
                              int& total_stands, Scenery* sc) {
     if (apt_airports_.empty()) {
         apt_airports_.reserve(8000);  // avoid too many reallocations
@@ -111,20 +110,33 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
     bool retval = false;
     AptAirport* arpt = nullptr;
     std::string arpt_name;
-    int jw_start_idx = jetways.size();   // start idx of jetways for the next airport
+    auto jw_start_idx = jetways.size();   // start idx of jetways for the next airport
 
-    // save arpt if it has a tower frequency and stands
+    // save airport if it meets criteria
     auto save_arpt = [&]() {
         if (arpt == nullptr)
             return;
 
+        assert(!placeholder);    // .. is already taken care of in the file scanner
+
         // LogMsgDebug("Save ---> '{}', has_twr: {}, stands: {}", arpt->icao_, arpt->has_twr_, arpt->stands_.size());
-        if ((!filter_autodgs || arpt->has_twr_) && arpt->stands_.size() > 0) {
+        bool do_save = (arpt->stands_.size() > 0);
+        if (filter_autodgs)
+            do_save = do_save && arpt->has_twr_;  // must have twr for autodgs
+
+        if (arpt->has_xp12_jws_) { // with xp12 jetways attached, always save
+            if (!do_save) {
+                LogMsg("Airport '{}' has XP12 jetways, forced save", arpt->icao_);
+            }
+            do_save = true;
+        }
+
+        if (do_save) {
             // final processing of stands_ vector
             arpt->stands_.shrink_to_fit();
             std::sort(arpt->stands_.begin(), arpt->stands_.end());
 
-            for (int i = jw_start_idx; i < (int)jetways.size(); i++) {
+            for (auto i = jw_start_idx; i < jetways.size(); i++) {
                 auto& jw = jetways[i];
                 for (auto& s : arpt->stands_) {
                     fem::Vec2 to_cabin_v = jw.cabin - fem::LLPos(s.lat, s.lon);
@@ -142,22 +154,19 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
                 }
             }
 
+            arpt->ComputeBBox();  // compute bounding box for this airport
+
             total_stands += arpt->stands_.size();
             arpt->scenery_ = sc;
             apt_airports_[arpt->icao_] = arpt;
             retval = true;
-            jw_start_idx = jetways.size();  // update for next airport
-            arpt->ComputeBBox();            // compute bounding box for this airport
         } else {
-            jetways.resize(jw_start_idx);  // rollback
             if (sc) {
                 // a specific scenery always shadows the same global airport so we mark it as ignored
-                arpt->stands_.clear();
-                arpt->rwys_.clear();
-                arpt->ignore_ = true;
+                arpt->placeholder_ = true;
                 apt_airports_[arpt->icao_] = arpt;
             } else
-                delete (arpt);          // from global airport list
+                delete (arpt);  // from global airport list
         }
 
         arpt = nullptr;
@@ -190,6 +199,7 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
                 LogMsg("could not locate airport id '{}'", line);
             }
 
+            jw_start_idx = jetways.size();
             continue;
         }
 
@@ -216,9 +226,9 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
             if (apt_airports_.find(arpt_name) == apt_airports_.end()) {
                 // does not yet exist
                 arpt = new AptAirport(arpt_name);
-                if (ignore) {
-                    // LogMsg("Saving '{}' with ignore", arpt->icao_);
-                    arpt->ignore_ = true;
+                if (placeholder) {
+                    // LogMsg("Saving '{}' with placeholder", arpt->icao_);
+                    arpt->placeholder_ = true;
                     apt_airports_[arpt->icao_] = arpt;
                     arpt = nullptr;
                     arpt_name.clear();
@@ -240,12 +250,11 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
         if (line.starts_with("1300 ")) {
             trim(line);
 
-            AptStand st;
+            AptStand& st = arpt->stands_.emplace_back();
             int ofs;
             sscanf(line.c_str(), "%*d %lf %lf %f %*s %*s %n", &st.lat, &st.lon, &st.hdgt, &ofs);
             if (ofs < (int)line.size())
                 st.name = line.substr(ofs, line.size() - ofs);
-            arpt->stands_.push_back(std::move(st));
             continue;
         }
 
@@ -261,11 +270,10 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
         // 1500 60.3161845 24.9597493 234.4 2 1 234.4 16.17 253.2
         if (line.starts_with("1500 ")) {
             arpt->has_xp12_jws_ = true;
-            AptJetway jw;
+            AptJetway& jw = jetways.emplace_back();
             sscanf(line.c_str(), "%*d %lf %lf %f %d %d %*f %f %f", &jw.pos.lat, &jw.pos.lon, &jw.hdgt, &jw.style, &jw.length_code, &jw.length, &jw.cabin_hdgt);
             fem::Vec2 dir{fem::cos_d(90.0f - jw.hdgt), fem::sin_d(90.0f - jw.hdgt)};
             jw.cabin = jw.pos + jw.length * dir;
-            jetways.push_back(std::move(jw));
             continue;
         }
 
@@ -281,13 +289,13 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
         // 100 45.11 1 0 0.25 0 2 0  17 -15.64371363 -056.12159961 0 55 3 0 0 0 35 -15.66223638 -056.11174395 0 62 3 0 0
         // 0
         if (line.starts_with("100 ")) {
-            AptRunway rwy;
+            AptRunway& rwy = arpt->rwys_.emplace_back();
             char name1[10], name2[10];
             int n =
                 sscanf(line.c_str(), "%*d %f %*d %*d %*f %*d %*d %*d %9s %lf %lf %*f %*f %*d %*d %*d %*d %9s %lf %lf",
                        &rwy.width, name1, &rwy.end1.lat, &rwy.end1.lon, name2, &rwy.end2.lat, &rwy.end2.lon);
             if (n == 7) {
-                rwy.name = std::string(name1) + "/" + std::string(name2);
+                rwy.name = std::format("{}/{}", name1, name2);
                 rwy.cl = rwy.end2 - rwy.end1;  // center line vector
                 rwy.len = fem::len(rwy.cl);
                 if (rwy.len < 1.0) {
@@ -295,8 +303,9 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
                     continue;
                 }
                 rwy.cl = (1 / rwy.len) * rwy.cl;  // normalize
-                arpt->rwys_.push_back(std::move(rwy));
-            }
+            } else
+                arpt->rwys_.pop_back();  // remove the invalid runway
+
             continue;
         }
     }
@@ -308,9 +317,8 @@ bool AptAirport::ParseAptDat(const std::string& fn, bool ignore, bool filter_aut
 
 void AptAirport::LoadingFinished() {
     LogMsg("Loaded {} airports, building quadtree ...", apt_airports_.size());
-    TimeCodeBlock tcb("airport quadtree");
     for (auto it = apt_airports_.begin(); it != apt_airports_.end();) {
-        if (!it->second->ignore_) {
+        if (!it->second->placeholder_) {
             apt_quadtree_.Insert(it->second);
             ++it;
         } else {
@@ -332,7 +340,7 @@ const AptAirport* AptAirport::LookupAirport(const std::string& airport_id) {
     return arpt;
 }
 
-// Locate airport from position -> id
+// Locate airport from position
 const AptAirport *AptAirport::LocateAirport(const fem::LLPos& pos) {
     std::array<dgs::AptAirport*, kMaxAirportsPerNode> found_airports;
     int depth;

@@ -77,32 +77,36 @@ class AptAirport {
     static std::unordered_map<std::string, AptAirport*> apt_airports_;
     static quadtree::LLQuadTree<double, AptAirport, kMaxAirportsPerNode> apt_quadtree_;  // for fast lookup by position
 
-    bool has_twr_{false};
-    bool ignore_{false};      // e.g. no_autodgs marker present
-
-   public:
-    bool has_xp12_jws_{false};  // whether this airport has XP12 jetways, from apt.dat
-    Scenery* scenery_{nullptr};  // non-owning pointer to the scenery that owns this airport, if any
-
-    std::vector<AptStand> stands_;
-    std::vector<AptRunway> rwys_;
+    bool has_twr_{false};       // has tower frequency
+    bool placeholder_{false};   // temporary placeholder, e.g. no_autodgs marker present
 
     flat_earth_math::LLPos bbox_min_, bbox_max_;  // bounding box of this airport
-    std::string icao_;
+    std::vector<AptRunway> rwys_;
 
+    void ComputeBBox() noexcept;
+
+   public:
+    const std::string icao_;
+    bool has_xp12_jws_{false};   // has XP12 jetways
+    Scenery* scenery_{nullptr};  // non-owning pointer to the scenery that owns this airport, if any
+    std::vector<AptStand> stands_;
+
+    AptAirport(const std::string& name) : icao_(name) {}
     AptAirport(const AptAirport&) = delete;
     AptAirport(const AptAirport&&) = delete;
     AptAirport& operator=(const AptAirport&) = delete;
     AptAirport& operator=(const AptAirport&&) = delete;
 
-    // parse apt.dat, enter data into apt_airports_
-    // if ignore is true, a dummy airport with that id will be added and marked as ignored
-    // this will also shadow a global airport with the same id, so it won't be found by LocateAirport
+    // Parse apt.dat, enter data into apt_airports_.
+    // An apt.dat may contain multiple airports.
+    // If placeholder is true, a dummy record with that id will be kept as a placeholder.
+    // This will shadow later airports with the same id. Placeholder airports will be discarded in
+    // LoadingFinished().
     // Append jetway records to the provided vector.
     // The Scenery pointer 'sc' is associated with all airports parsed from this apt.dat.
-    // -> true if any airport was successfully parsed, false otherwise
-    static bool ParseAptDat(const std::string& fn, bool ignore, bool filter_autodgs, std::vector<AptJetway>& jetways,
-                            int& total_stands, Scenery* sc);
+    // -> true if *any* airport was successfully parsed, false otherwise
+    static bool ParseAptDat(const std::string& fn, bool placeholder, bool filter_autodgs,
+                            std::vector<AptJetway>& jetways, int& total_stands, Scenery* sc);
 
     static int NumAirports() { return apt_airports_.size(); }
     static void LoadingFinished();  // call after all airports have been loaded to build the quadtree
@@ -112,9 +116,7 @@ class AptAirport {
     // lookup by position
     static const AptAirport* LocateAirport(const flat_earth_math::LLPos& pos);
 
-    AptAirport(const std::string& name) : icao_(name) {}
     void dump() const;
-    void ComputeBBox();
 
     // for the quadtree
     double lon() const { return (bbox_min_.lon + bbox_max_.lon) / 2; }  // center point

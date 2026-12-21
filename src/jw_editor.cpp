@@ -569,12 +569,12 @@ void JwEditor::BuildInterface() {
 
         must_reload = true;
         // save as fs::path for later and create a short version for logging
-        xml_path_ = scenery_->sam_xml_pathname_;
+        xml_path_ = scenery_->opensam_xml_pathname_;
         if (xml_path_.has_parent_path() && !xml_path_.parent_path().filename().empty())
             pathname_short_ = (xml_path_.parent_path().filename() / xml_path_.filename()).generic_string();
         else
             pathname_short_ = xml_path_.generic_string();
-        LogMsg("opensam.xml: {}", scenery_->sam_xml_pathname_);
+        LogMsg("opensam.xml: {}", scenery_->opensam_xml_pathname_);
 
         // models only depend on the loaded scenery, so we can populate the model set here
         model_set_.clear();
