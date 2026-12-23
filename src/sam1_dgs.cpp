@@ -43,6 +43,7 @@ class Sam1Legacy : public DGS {
     ~Sam1Legacy() override;
     bool HasEqStatus() const noexcept override { return false; }
     bool isVdgs() const noexcept override { return false; }
+    bool isNone() const noexcept override { return false; }
 
     void SetGuidanceParams(const GuidanceParams& params) override;
     void SetPos(const XPLMDrawInfoDouble_t& drawinfo, float height) override;

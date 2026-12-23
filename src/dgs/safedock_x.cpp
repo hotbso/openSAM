@@ -175,6 +175,7 @@ class Safedock_X : public DGS {
 
     bool HasEqStatus() const noexcept override { return true; }
     bool isVdgs() const noexcept override { return true; }
+    bool isNone() const noexcept override { return false; }
 
     void SetGuidanceParams(const GuidanceParams& params) override;
     void SetPos(const XPLMDrawInfoDouble_t& drawinfo, float height) override;

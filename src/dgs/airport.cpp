@@ -163,8 +163,12 @@ void Stand::SetIdle() {
         dgs_->SetMode(kIdle);
 }
 
-bool Stand::isVdgs() const {
+bool Stand::isVdgs() const noexcept {
     return dgs_ != nullptr && dgs_->isVdgs();
+}
+
+bool Stand::isNone() const noexcept {
+    return dgs_ != nullptr && dgs_->isNone();
 }
 
 //---------------------------------------------------------------------------
@@ -228,7 +232,7 @@ void Airport::FindNearestStand() {
     } else {
         for (int i = 0; i < (int)stands_.size(); i++) {
             Stand& s = *stands_[i];
-            if (s.is_wet_)
+            if (s.is_wet_ || s.isNone())
                 continue;
 
             // heading in stand local system

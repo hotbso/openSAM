@@ -72,6 +72,7 @@ class DGS {
     virtual void SetGuidanceParams(const GuidanceParams& params) = 0;
     virtual bool HasEqStatus() const noexcept = 0;  // whether this DGS can show eq status (chocks, gpu, pca, pbb)
     virtual bool isVdgs() const noexcept = 0;  // whether this DGS is a VDGS (vs. Marshaller)
+    virtual bool isNone() const noexcept = 0;  // whether this is the no-op DGS
     virtual void UpdateInstance() = 0;  // show the rendered instance in the sim, e.g. after changing the drawinfo or display
 
     // optional overrides

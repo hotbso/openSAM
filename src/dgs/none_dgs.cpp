@@ -32,6 +32,7 @@ class NoneDgs : public DGS {
     void SetGuidanceParams(const GuidanceParams&) override {}
     bool HasEqStatus() const noexcept override { return false; }
     bool isVdgs() const noexcept override { return false; }
+    bool isNone() const noexcept override { return true; }
     void UpdateInstance() override {}
 };
 

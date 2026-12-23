@@ -42,10 +42,10 @@ class Stand {
     const std::string& arpt_icao_;
     std::unique_ptr<DGS> dgs_;
 
-    double elevation_;      // ground elevation of stand [m] (starts as an estimate from plane at touchdown)
+    double elevation_;            // ground elevation of stand [m] (starts as an estimate from plane at touchdown)
     bool elevation_is_estimate_;  // whether elevation is still an estimate
-    unsigned int ref_gen_;  // reference frame generation number
-    double x_, y_, z_;       // position of stand in current reference frame
+    unsigned int ref_gen_;        // reference frame generation number
+    double x_, y_, z_;            // position of stand in current reference frame
     float sin_hdgt_, cos_hdgt_;
 
     // dgs position
@@ -65,7 +65,8 @@ class Stand {
     Stand(const dgs::AptStand& as, const std::string& arpt_icao, float elevation);
     virtual ~Stand() = 0;
 
-    bool isVdgs() const;
+    bool isVdgs() const noexcept;
+    bool isNone() const noexcept;
     bool has_xp12_jw() const noexcept { return as_.has_xp12_jw; }
     char size_code_letter() const noexcept { return as_.size_code_letter; }
 

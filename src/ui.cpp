@@ -385,10 +385,12 @@ void Ui::BuildInterface() {
 
                 // Render the selectable item
                 if (ImGui::Selectable(lb_stands_[i].c_str(), is_selected)) {
-                    lb_item_ = i;  // Update selection state on click
-                    int new_selected_stand_ = i - 1;    // -1 due to <automatic>
-                    LogMsg("Setting selected stand to {}", new_selected_stand_);
-                    dgs_arpt->SetSelectedStand(new_selected_stand_);
+                    if (lb_stands_[i][0] != 'N') {  // Can't select NoneDgs
+                        lb_item_ = i;  // Update selection state on click
+                        int new_selected_stand_ = i - 1;    // -1 due to <automatic>
+                        LogMsg("Setting selected stand to {}", new_selected_stand_);
+                        dgs_arpt->SetSelectedStand(new_selected_stand_);
+                    }
                 }
 
                 // Set the initial focus when opening the combo/listbox (optional)
