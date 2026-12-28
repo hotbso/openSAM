@@ -209,7 +209,7 @@ float OsPlane::JwStateMachine() {
         case kDocking:
             n_done = 0;
             for (int ajw_idx : active_jws_) {
-                if (nearest_jws_[ajw_idx].DockDrive())
+                if (nearest_jws_[ajw_idx].DriveJw())
                     n_done++;
             }
 
@@ -242,7 +242,7 @@ float OsPlane::JwStateMachine() {
                 for (int ajw_idx : active_jws_) {
                     // staggered start for undocking high to low
                     start_ts -= 5.0f;
-                    nearest_jws_[ajw_idx].SetupDockUndock(start_ts, with_alert_sound());
+                    nearest_jws_[ajw_idx].SetupDockUndock(start_ts, with_alert_sound(), true);
                 }
 
                 if (call_pre_post_dock_cmd()) {
@@ -258,7 +258,7 @@ float OsPlane::JwStateMachine() {
         case kUndocking:
             n_done = 0;
             for (int ajw_idx : active_jws_) {
-                if (nearest_jws_[ajw_idx].UndockDrive())
+                if (nearest_jws_[ajw_idx].DriveJw())
                     n_done++;
             }
 
