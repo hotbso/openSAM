@@ -41,6 +41,8 @@ namespace fem = flat_earth_math;
 namespace {
 
 static constexpr float kDriveSpeed = 1.0f;       // m/s
+static constexpr float kDriveAccel = 0.5f;       // m/s^2
+static constexpr float kDriveEps = 0.05f;        // m, precision for driving distance
 static constexpr float kTurnSpeed = 10.0f;       // °/s
 static constexpr float kHeightSpeed = 0.1f;      // m/s
 static constexpr float kBasicTimeout = 30.0f;    // s ( + extent based timeout)
@@ -105,6 +107,40 @@ bool CollisionCheck(const Vec2& S1, const Vec2& E1, const Vec2& S2, const Vec2& 
 
     return false;
 }
+
+// A simple (and cheap) speed controller that uses a constant acceleration model
+//
+// v(t) = a * t
+// s(t) = a/2 * t^2
+// v(s) = sqrt(2 * a * s)
+// s(v) = v^2 / (2 * a)
+//
+class SpeedCtrl {
+    static constexpr float kMinSpeedRat = 0.1f;
+    const float v_min_, v_max_, a_;
+    float v_;
+
+   public:
+    SpeedCtrl(float max_speed, float acceleration)
+        : v_min_(kMinSpeedRat * max_speed), v_max_(max_speed), a_(acceleration), v_(0.0f) {
+        }
+
+    float Speed(float dt, float dist_to_target) {
+        assert(dist_to_target >= 0.0f);
+        float stopping_dist = v_ * v_ / (2.0f * a_);
+
+        // avoid oscillations, favor decelaration
+        if (dist_to_target > stopping_dist + 0.2f)
+            v_ += a_ * dt;
+        else if (dist_to_target < stopping_dist + 0.1f)
+            v_  -= a_ * dt;
+
+        // don't go below v_min_ in order to avoid starvation
+        v_ = std::clamp(v_, v_min_, v_max_);
+        // LogMsg("dist_to_target = {:.3f}, speed = {:.3f}", dist_to_target, v_);
+        return v_;
+    }
+};
 
 } // namespace
 
@@ -572,18 +608,22 @@ Stepper JwCtrl::DockAnimation(float start_ts, bool with_sound) {
     last_step_ts = now;
     co_yield Stepper::kContinue;    // yield to get an initial dt
 
+    SpeedCtrl drive_sc(kDriveSpeed, kDriveAccel);
+
     // drive to AP
     cabin_x_ = parked_x_;
     cabin_z_ = parked_z_;
 
     while (true) {
         NextStep();
-        float ds = dt * kDriveSpeed;
         float dx = ap_x_ - cabin_x_;
         float dz = ap_z_ - cabin_z_;
         float dist = std::hypot(dx, dz);
 
-        float eps = std::max(2.0f * ds, 0.1f);
+        float speed = drive_sc.Speed(dt, dist);
+        float ds = dt * speed;
+
+        float eps = std::max(2.0f * ds, kDriveEps);
         if (dist < eps) {
             // LogMsgDebug("align point reached reached");
             break;
@@ -616,7 +656,7 @@ Stepper JwCtrl::DockAnimation(float start_ts, bool with_sound) {
             float angle_to_door = fem::R2D(std::atan2(docked_z_ - cabin_z_, docked_x_ - cabin_x_));
             tgt_rot2 = fem::RA(angle_to_door + 90.0f - psi_ - jw_->rotate1_);   // -> door frame
         } else
-            tgt_rot2 = docked_rot2_;    // when closing up to final rotation
+            tgt_rot2 = docked_rot2_;    // when closing up turn to final rotation
 
         Rotate2(tgt_rot2, dt);
         Rotate1Extend(cabin_x_, cabin_z_);
@@ -654,18 +694,15 @@ Stepper JwCtrl::DockAnimation(float start_ts, bool with_sound) {
         cabin_x_ = std::min(cabin_x_, docked_x_);  // don't drive beyond the target point
 
         // ramp down speed when approaching the plane
-        float drive_speed = kDriveSpeed;
-        if (cabin_x_ >= (docked_x_ - 0.8f))
-            drive_speed = kDriveSpeed * (0.1f + 0.9f * std::max(0.0f, float((docked_x_ - cabin_x_)) / 0.8f));
-
-        float ds = dt * drive_speed;
+        float speed = drive_sc.Speed(dt, docked_x_ - cabin_x_);
+        float ds = dt * speed;
 
         cabin_x_ += ds;
 
         Rotate1Extend(cabin_x_, cabin_z_);
         AnimateWheels(wb_rot, ds);
 
-        float eps = std::max(2.0f * dt * kDriveSpeed, 0.05f);
+        float eps = std::max(2.0f * dt * kDriveSpeed, kDriveEps);
         if (std::abs(docked_x_ - cabin_x_) < eps) {
             LogMsgDebug("door reached");
             jw_->warnlight_ = 0;
@@ -736,21 +773,25 @@ Stepper JwCtrl::UndockAnimation(float start_ts, bool with_sound) {
     co_yield Stepper::kContinue;  // yield to get an initial dt
 
     // open canopy
-    while (jw_->canopy_ > 0.7f) {  // just an initial retract, then drive
-        NextStep();                // moves the canopy
+    while (jw_->canopy_ > 0.7f) {  // just an initial retract, then start driving
+        NextStep();                // continues to move the canopy
         co_yield CheckTmo();
     }
+
+    SpeedCtrl drive_sc(kDriveSpeed, kDriveAccel);
 
     // drive to AP = straight along -x
     while (true) {
         NextStep();
-        float eps = std::max(2.0f * dt * kDriveSpeed, 0.1f);
-        if (std::abs(ap_x_ - cabin_x_) < eps) {
+        float eps = std::max(2.0f * dt * kDriveSpeed, kDriveEps);
+        float dist = std::abs(ap_x_ - cabin_x_);
+        if (dist < eps) {
             LogMsgDebug("align point reached reached");
             break;
         }
 
-        float ds = dt * 0.5f * kDriveSpeed;
+        float speed = drive_sc.Speed(dt, dist);   // we don't stop at the AP
+        float ds = dt * speed;
         cabin_x_ -= ds;
 
         float wb_rot = fem::RA(180.0f - rot1_d);
@@ -767,12 +808,14 @@ Stepper JwCtrl::UndockAnimation(float start_ts, bool with_sound) {
     // drive to parked position
     while (true) {
         NextStep();
-        float ds = dt * kDriveSpeed;
         float dx = parked_x_ - cabin_x_;
         float dz = parked_z_ - cabin_z_;
         float dist = std::hypot(dx, dz);
 
-        float eps = std::max(2.0f * ds, 0.1f);
+        float speed = drive_sc.Speed(dt, dist);
+        float ds = dt * speed;
+
+        float eps = std::max(2.0f * ds, kDriveEps);
         if (dist < eps)
             break;
 
