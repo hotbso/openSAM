@@ -1,0 +1,27 @@
+opensam/api/jw/mode         int     y   0 = manual, 1 = automatic
+opensam/api/jw/state        int     n   enum OsPlane::State
+opensam/api/jw/n_door       int     n   number of doors in openSAM
+opensam/api/jw/n_jws        int     n   number of nearest jws, >0 only in state kSelectJws, or kCanDock
+opensam/api/jw/jw_names     char[]  n   concat of n_jws jetway names each as c string
+opensam/api/jw/door_jw_map  int[]   y   int[n_door], i_door -> i_jw, -1 = no jw, write with valid map will change to kCanDock
+opensam/api/selected_stand  char[]  n   name a selected arrival stand
+
+Reading datarefs is cheap, writing usually triggers an asynchronous action.
+
+Outline of remote control:
+
+check state
+[set mode]
+if state == kSelectJws, or kCanDock:
+    get n_door, n_jws
+    get jw_names
+
+[optional]
+if state = kCanDock:
+    get door_map
+    display for convenience
+
+if state = kSelectJws:
+    edit jw to door association
+    set door_jw_map  // will asynchronously change to kCanDock
+
